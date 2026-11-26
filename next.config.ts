@@ -1,0 +1,31 @@
+import type { NextConfig } from "next";
+
+const nextConfig: NextConfig = {
+  // Live WordPress site uses trailing slashes (/product/<slug>/); keep identical URLs.
+  trailingSlash: true,
+  poweredByHeader: false,
+  async headers() {
+    return [
+      {
+        // Not live yet: keep every response out of search engines.
+        source: "/:path*",
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+      },
+    ];
+  },
+  async redirects() {
+    // Old WooCommerce / WordPress paths. 301 as required by docs/SPEC.md §10.
+    return [
+      { source: "/cart", destination: "/checkout/", statusCode: 301 },
+      { source: "/my-account", destination: "/account/", statusCode: 301 },
+      { source: "/my-account/:path*", destination: "/account/", statusCode: 301 },
+      // WooCommerce checkout sub-pages (order-received, order-pay, ...). /checkout itself is our placeholder page.
+      { source: "/checkout/:path+", destination: "/account/", statusCode: 301 },
+      { source: "/terms-and-conditions", destination: "/terms-conditions/", statusCode: 301 },
+      // The live home page links "View All" to /products/, which 404s there.
+      { source: "/products", destination: "/courses/", statusCode: 301 },
+    ];
+  },
+};
+
+export default nextConfig;
