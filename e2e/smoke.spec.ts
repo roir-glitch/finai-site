@@ -55,6 +55,26 @@ test.describe("301 redirects for old WordPress / WooCommerce paths", () => {
   }
 });
 
+test.describe("password gate", () => {
+  // Plain fetch: Playwright's own request contexts inherit the configured credentials.
+  for (const path of ["/", "/courses/", "/account/", "/api/anything/", "/robots.txt"]) {
+    test(`${path} without a password -> 401`, async ({ baseURL }) => {
+      const res = await fetch(new URL(path, baseURL), { redirect: "manual" });
+      expect(res.status).toBe(401);
+      expect(res.headers.get("www-authenticate")).toContain("Basic");
+      expect(res.headers.get("x-robots-tag")).toContain("noindex");
+    });
+  }
+
+  test("wrong password -> 401", async ({ baseURL }) => {
+    const res = await fetch(new URL("/", baseURL), {
+      redirect: "manual",
+      headers: { Authorization: `Basic ${btoa("finai:not-the-password")}` },
+    });
+    expect(res.status).toBe(401);
+  });
+});
+
 test("course filters narrow the list", async ({ page }) => {
   await page.goto("/courses/");
   await expect(page.getByRole("status")).toHaveText("Showing 16 of 16 courses");

@@ -1,6 +1,12 @@
+import { existsSync } from "node:fs";
 import { defineConfig, devices } from "@playwright/test";
 
 const PORT = 3100;
+
+// The site sits behind a password gate. `pnpm start` reads .env.local,
+// so the tests read the same file to get SITE_PASSWORD.
+if (!process.env.SITE_PASSWORD && existsSync(".env.local")) process.loadEnvFile(".env.local");
+const password = process.env.SITE_PASSWORD;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -11,6 +17,7 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}`,
     trace: "retain-on-failure",
+    httpCredentials: password ? { username: "finai", password, send: "always" } : undefined,
   },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },
