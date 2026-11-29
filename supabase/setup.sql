@@ -317,6 +317,15 @@ create policy email_log_read on public.email_log for select using (public.is_sta
 insert into storage.buckets (id, name, public) values ('course-files', 'course-files', false)
 on conflict (id) do nothing;
 
+grant usage on schema public to anon, authenticated, service_role;
+grant select on all tables in schema public to anon, authenticated;
+grant insert, update on public.lesson_progress to authenticated;
+grant update (full_name, phone, country, address_line1, address_line2, city, state, postal_code) on public.profiles to authenticated;
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
+grant execute on all functions in schema public to anon, authenticated, service_role;
+revoke execute on function public.affiliate_orders(timestamptz, timestamptz), public.affiliate_revenue(timestamptz, timestamptz) from anon;
+
 insert into public.categories (slug, name, tint, ink, sort) values ('ai-creativity', 'AI Creativity', '#fdeef6', '#8a1f5c', 0) on conflict (slug) do nothing;
 insert into public.categories (slug, name, tint, ink, sort) values ('ai-ethics', 'AI Ethics', '#eef0f7', '#2f3a6b', 1) on conflict (slug) do nothing;
 insert into public.categories (slug, name, tint, ink, sort) values ('ai-for-business', 'AI for Business', '#eef4e8', '#2f5a1b', 2) on conflict (slug) do nothing;
