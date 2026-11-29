@@ -1,0 +1,90 @@
+"use server";
+import { headers } from "next/headers";
+import { getHostedPaymentToken, hostedFormUrl } from "./authnet";
+import { appUrl, authnetConfigured, serviceRoleConfigured } from "./env";
+import { PricingError, priceBundle, priceCourse, type PricedItem } from "./pricing";
+import { createAdminClient } from "./supabase/admin";
+
+export type StartResult = { ok: true; formUrl: string; token: string } | { ok: false; error: string };
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+/** Creates a pending order and an Accept Hosted token. Prices are computed here, never taken from the browser. */
+export async function startCheckout(form: FormData): Promise<StartResult> {
+  if (!serviceRoleConfigured || !authnetConfigured) return { ok: false, error: "Payments are not connected yet." };
+  const email = String(form.get("email") ?? "").trim().toLowerCase();
+  if (!EMAIL.test(email) || email.length > 254) return { ok: false, error: "Please enter a valid email address." };
+  if (form.get("terms") !== "on") return { ok: false, error: "Please accept the Terms, Privacy Policy and Refund Policy." };
+  const marketing = form.get("marketing") === "on";
+  const kind = String(form.get("kind") ?? "");
+  const linkToken = String(form.get("link") ?? "") || null;
+  const courseIds = form.getAll("courseIds").map(String).slice(0, 20);
+
+  const db = createAdminClient();
+  let item: PricedItem;
+  let link: { id: string; affiliate_id: string | null; amount_cents: number } | null = null;
+  try {
+    if (linkToken) {
+      const { data: l } = await db
+        .from("payment_links")
+        .select("id, affiliate_id, amount_cents, status, expires_at, course_id, bundle_id, courses(slug), bundles(code)")
+        .eq("token", linkToken)
+        .maybeSingle();
+      if (!l || l.status !== "active" || (l.expires_at && new Date(l.expires_at) < new Date())) {
+        return { ok: false, error: "This payment link is no longer valid." };
+      }
+      const courseSlug = (l.courses as unknown as { slug: string } | null)?.slug;
+      const bundleCode = (l.bundles as unknown as { code: string } | null)?.code;
+      item = courseSlug ? await priceCourse(courseSlug) : await priceBundle(bundleCode ?? "", courseIds);
+      link = { id: l.id, affiliate_id: l.affiliate_id, amount_cents: l.amount_cents };
+      item.amountCents = l.amount_cents; // the link's amount was fixed when it was created
+    } else if (kind === "course") {
+      item = await priceCourse(String(form.get("slug") ?? ""));
+    } else if (kind === "bundle") {
+      item = await priceBundle(String(form.get("code") ?? ""), courseIds);
+    } else {
+      return { ok: false, error: "Nothing to pay for." };
+    }
+  } catch (e) {
+    if (e instanceof PricingError) return { ok: false, error: e.message };
+    throw e;
+  }
+
+  const h = await headers();
+  const ip = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || null;
+  const { data: order, error } = await db
+    .from("orders")
+    .insert({
+      customer_email: email,
+      source: link ? "payment_link" : "site",
+      affiliate_id: link?.affiliate_id ?? null,
+      link_id: link?.id ?? null,
+      bundle_id: item.bundleId,
+      course_id: item.courseId,
+      course_ids: item.courseIds,
+      amount_cents: item.amountCents,
+      customer_ip: ip,
+      terms_accepted_at: new Date().toISOString(),
+      marketing_consent: marketing,
+    })
+    .select("ref")
+    .single();
+  if (error || !order) return { ok: false, error: "Could not start the payment. Please try again." };
+
+  const base = appUrl();
+  try {
+    const token = await getHostedPaymentToken({
+      ref: order.ref,
+      amountCents: item.amountCents,
+      description: item.description,
+      email,
+      customerIp: ip,
+      returnUrl: `${base}/checkout/return/?ref=${order.ref}`,
+      cancelUrl: `${base}/checkout/return/?ref=${order.ref}&cancelled=1`,
+    });
+    return { ok: true, formUrl: hostedFormUrl(), token };
+  } catch {
+    await db.from("orders").update({ status: "declined" }).eq("ref", order.ref);
+    return { ok: false, error: "The payment page could not be opened. Please try again in a moment." };
+  }
+}

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { company } from "@/content/site";
+import { signOut } from "@/lib/auth-actions";
 
 export default function AccountLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
@@ -26,10 +27,12 @@ export default function AccountLayout({ children }: Readonly<{ children: React.R
             <Link href="/courses/" className="inline-flex min-h-11 items-center text-ink-2 hover:text-ink">
               Browse courses
             </Link>
-            {/* Demo: no session yet, so "Sign out" just returns home. */}
-            <Link href="/" className="inline-flex min-h-11 items-center text-ink-2 hover:text-ink">
-              Sign out
-            </Link>
+            
+            <form action={signOut}>
+              <button type="submit" className="inline-flex min-h-11 cursor-pointer items-center text-ink-2 hover:text-ink">
+                Sign out
+              </button>
+            </form>
           </div>
         </nav>
       </header>

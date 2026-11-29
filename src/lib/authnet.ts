@@ -1,0 +1,112 @@
+import "server-only";
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+// Authorize.Net Accept Hosted (docs/SPEC.md §3). Card data is entered on Authorize.Net's
+// hosted page; our servers never see card number, CVV or expiry (PCI SAQ A).
+
+const isProd = () => process.env.AUTHORIZENET_ENV === "production";
+const apiUrl = () => (isProd() ? "https://api.authorize.net/xml/v1/request.api" : "https://apitest.authorize.net/xml/v1/request.api");
+export const hostedFormUrl = () =>
+  isProd() ? "https://accept.authorize.net/payment/payment" : "https://test.authorize.net/payment/payment";
+
+const auth = () => ({
+  name: process.env.AUTHORIZENET_API_LOGIN_ID!,
+  transactionKey: process.env.AUTHORIZENET_TRANSACTION_KEY!,
+});
+
+async function call<T>(body: Record<string, unknown>): Promise<T> {
+  const res = await fetch(apiUrl(), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    cache: "no-store",
+  });
+  // Authorize.Net prefixes JSON responses with a UTF-8 BOM.
+  const text = (await res.text()).replace(/^﻿/, "");
+  return JSON.parse(text) as T;
+}
+
+interface Messages {
+  resultCode: "Ok" | "Error";
+  message: { code: string; text: string }[];
+}
+
+export interface HostedPageInput {
+  ref: string; // ≤20 chars, also the invoice number
+  amountCents: number;
+  description: string; // ≤255 chars
+  email: string;
+  customerIp: string | null;
+  returnUrl: string;
+  cancelUrl: string;
+}
+
+/** Creates an Accept Hosted token. Field ORDER matters to Authorize.Net's JSON API. */
+export async function getHostedPaymentToken(input: HostedPageInput): Promise<string> {
+  const settings: [string, unknown][] = [
+    ["hostedPaymentReturnOptions", { showReceipt: false, url: input.returnUrl, urlText: "Continue", cancelUrl: input.cancelUrl, cancelUrlText: "Cancel" }],
+    ["hostedPaymentButtonOptions", { text: "Pay" }],
+    ["hostedPaymentOrderOptions", { show: true, merchantName: "FINAI SOLUTIONS LLC" }],
+    ["hostedPaymentPaymentOptions", { cardCodeRequired: true, showCreditCard: true, showBankAccount: false }],
+    // Full billing address on every transaction → AVS match → higher approval rate.
+    ["hostedPaymentBillingAddressOptions", { show: true, required: true }],
+    ["hostedPaymentCustomerOptions", { showEmail: true, requiredEmail: true, addPaymentProfile: false }],
+  ];
+  const transactionRequest: Record<string, unknown> = {
+    transactionType: "authCaptureTransaction",
+    amount: (input.amountCents / 100).toFixed(2),
+    order: { invoiceNumber: input.ref, description: input.description.slice(0, 255) },
+    customer: { email: input.email },
+  };
+  if (input.customerIp) transactionRequest.customerIP = input.customerIp;
+  const r = await call<{ token?: string; messages: Messages }>({
+    getHostedPaymentPageRequest: {
+      merchantAuthentication: auth(),
+      refId: input.ref,
+      transactionRequest,
+      hostedPaymentSettings: {
+        setting: settings.map(([settingName, v]) => ({ settingName, settingValue: JSON.stringify(v) })),
+      },
+    },
+  });
+  if (r.messages.resultCode !== "Ok" || !r.token) {
+    throw new Error(`Authorize.Net: ${r.messages.message.map((m) => `${m.code} ${m.text}`).join("; ")}`);
+  }
+  return r.token;
+}
+
+export interface TransactionDetails {
+  transId: string;
+  refTransId?: string;
+  responseCode: number; // 1 approved, 2 declined, 3 error, 4 held for review
+  transactionType: string;
+  transactionStatus: string;
+  authAmount?: number;
+  settleAmount?: number;
+  order?: { invoiceNumber?: string };
+  payment?: { creditCard?: { cardNumber?: string; cardType?: string } };
+  customer?: { email?: string };
+  billTo?: { phoneNumber?: string };
+  customerIP?: string;
+}
+
+/** Source of truth for a transaction: always re-read it from Authorize.Net. */
+export async function getTransactionDetails(transId: string): Promise<TransactionDetails> {
+  const r = await call<{ transaction?: TransactionDetails; messages: Messages }>({
+    getTransactionDetailsRequest: { merchantAuthentication: auth(), transId },
+  });
+  if (r.messages.resultCode !== "Ok" || !r.transaction) {
+    throw new Error(`Authorize.Net details: ${r.messages.message.map((m) => m.text).join("; ")}`);
+  }
+  return r.transaction;
+}
+
+/** Verifies the X-ANET-Signature header (HMAC-SHA512 of the raw body with the Signature Key). */
+export function verifyWebhookSignature(rawBody: string, header: string | null): boolean {
+  const key = process.env.AUTHORIZENET_SIGNATURE_KEY;
+  if (!key || !header) return false;
+  const given = header.replace(/^sha512=/i, "").trim().toUpperCase();
+  const expected = createHmac("sha512", key).update(rawBody, "utf8").digest("hex").toUpperCase();
+  if (given.length !== expected.length) return false;
+  return timingSafeEqual(Buffer.from(given), Buffer.from(expected));
+}

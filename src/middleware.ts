@@ -1,21 +1,29 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isAuthorized } from "@/lib/basic-auth";
+import { updateSession } from "@/lib/supabase/middleware";
 
 // Password gate for the whole preview site (pages, API and assets).
 // Only /_next/static and /favicon.ico skip it (see `config.matcher`).
 // In production a missing SITE_PASSWORD blocks everything (fail closed).
 // Locally (`pnpm dev`) the gate is skipped only when SITE_PASSWORD is unset.
+// Server-to-server endpoints that carry their own signature (payment webhook,
+// product signal) skip the password; they reject unsigned requests themselves.
+
+const SIGNED_ENDPOINTS = ["/api/authnet/webhook", "/api/product-signal"];
 
 const ROBOTS = "noindex, nofollow";
 
 export async function middleware(request: NextRequest) {
+  const path = request.nextUrl.pathname.replace(/\/+$/, "");
+  if (SIGNED_ENDPOINTS.includes(path)) return NextResponse.next();
+
   const password = process.env.SITE_PASSWORD;
   const isProduction = process.env.NODE_ENV === "production";
 
   if (!password && !isProduction) {
-    const res = NextResponse.next();
+    const res = NextResponse.next({ request });
     res.headers.set("X-Robots-Tag", ROBOTS);
-    return res;
+    return updateSession(request, res);
   }
 
   if (!password) {
@@ -26,9 +34,9 @@ export async function middleware(request: NextRequest) {
   }
 
   if (await isAuthorized(request.headers.get("authorization"), password)) {
-    const res = NextResponse.next();
+    const res = NextResponse.next({ request });
     res.headers.set("X-Robots-Tag", ROBOTS);
-    return res;
+    return updateSession(request, res);
   }
 
   return new NextResponse("Authentication required.", {

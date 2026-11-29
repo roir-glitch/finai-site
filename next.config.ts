@@ -4,6 +4,8 @@ const nextConfig: NextConfig = {
   // Live WordPress site uses trailing slashes (/product/<slug>/); keep identical URLs.
   trailingSlash: true,
   poweredByHeader: false,
+  // Course content packages are uploaded in the back office (~5 MB for all 16 courses).
+  experimental: { serverActions: { bodySizeLimit: "12mb" } },
   async headers() {
     return [
       {
@@ -19,8 +21,9 @@ const nextConfig: NextConfig = {
       { source: "/cart", destination: "/checkout/", statusCode: 301 },
       { source: "/my-account", destination: "/account/", statusCode: 301 },
       { source: "/my-account/:path*", destination: "/account/", statusCode: 301 },
-      // WooCommerce checkout sub-pages (order-received, order-pay, ...). /checkout itself is our placeholder page.
-      { source: "/checkout/:path+", destination: "/account/", statusCode: 301 },
+      // Old WooCommerce checkout sub-pages. /checkout and /checkout/return are our own pages.
+      { source: "/checkout/order-received/:path*", destination: "/account/", statusCode: 301 },
+      { source: "/checkout/order-pay/:path*", destination: "/account/", statusCode: 301 },
       { source: "/terms-and-conditions", destination: "/terms-conditions/", statusCode: 301 },
       // The live home page links "View All" to /products/, which 404s there.
       { source: "/products", destination: "/courses/", statusCode: 301 },

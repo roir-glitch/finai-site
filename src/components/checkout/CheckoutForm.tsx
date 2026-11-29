@@ -1,0 +1,140 @@
+"use client";
+import Link from "next/link";
+import { useMemo, useRef, useState, useTransition } from "react";
+import { startCheckout } from "@/lib/checkout-actions";
+
+export interface PickableCourse {
+  id: string;
+  title: string;
+  categoryName: string;
+}
+
+interface Props {
+  kind: "course" | "bundle";
+  slug?: string;
+  code?: string;
+  linkToken?: string;
+  pickCount?: number;
+  courses?: PickableCourse[];
+}
+
+/** Collects email + consent (+ bundle picks), then hands off to Authorize.Net's hosted page. */
+export function CheckoutForm({ kind, slug, code, linkToken, pickCount = 0, courses = [] }: Props) {
+  const [picked, setPicked] = useState<string[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const [handoff, setHandoff] = useState<{ url: string; token: string } | null>(null);
+  const postRef = useRef<HTMLFormElement>(null);
+  const needPicks = kind === "bundle";
+  const remaining = pickCount - picked.length;
+  const canPay = !needPicks || remaining === 0;
+
+  const grouped = useMemo(() => {
+    const m = new Map<string, PickableCourse[]>();
+    for (const c of courses) m.set(c.categoryName, [...(m.get(c.categoryName) ?? []), c]);
+    return [...m.entries()];
+  }, [courses]);
+
+  function toggle(id: string) {
+    setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length < pickCount ? [...p, id] : p));
+  }
+
+  function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (pending || handoff) return; // one click only
+    const fd = new FormData(e.currentTarget);
+    for (const id of picked) fd.append("courseIds", id);
+    setError(null);
+    start(async () => {
+      const r = await startCheckout(fd);
+      if (!r.ok) return setError(r.error);
+      setHandoff({ url: r.formUrl, token: r.token });
+      requestAnimationFrame(() => postRef.current?.submit());
+    });
+  }
+
+  return (
+    <>
+      <form onSubmit={onSubmit} className="mt-8 flex flex-col gap-6" noValidate>
+        <input type="hidden" name="kind" value={kind} />
+        {slug && <input type="hidden" name="slug" value={slug} />}
+        {code && <input type="hidden" name="code" value={code} />}
+        {linkToken && <input type="hidden" name="link" value={linkToken} />}
+
+        {needPicks && (
+          <fieldset className="rounded-[20px] bg-surface p-6 shadow-[var(--shadow-card)]">
+            <legend className="sr-only">Choose your courses</legend>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <p className="text-[19px] font-semibold">Choose {pickCount} courses</p>
+              <p className="text-[15px] text-muted" aria-live="polite">
+                {remaining > 0 ? `${remaining} left to choose` : "All set"}
+              </p>
+            </div>
+            {grouped.map(([cat, list]) => (
+              <div key={cat} className="mt-5">
+                <p className="text-[13px] font-semibold text-muted">{cat}</p>
+                <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+                  {list.map((c) => {
+                    const on = picked.includes(c.id);
+                    const disabled = !on && remaining === 0;
+                    return (
+                      <li key={c.id}>
+                        <label
+                          className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-[12px] border px-3.5 py-2.5 text-[15px] ${
+                            on ? "border-accent bg-[#f0f6fe]" : "border-line"
+                          } ${disabled ? "cursor-not-allowed opacity-50" : ""}`}
+                        >
+                          <input type="checkbox" checked={on} disabled={disabled} onChange={() => toggle(c.id)} className="size-4 accent-[#0071e3]" />
+                          {c.title}
+                        </label>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+          </fieldset>
+        )}
+
+        <div className="rounded-[20px] bg-surface p-6 shadow-[var(--shadow-card)]">
+          <label htmlFor="email" className="text-[15px] font-semibold">
+            Email address
+          </label>
+          <p className="mt-1 text-[13px] text-muted">Your courses and invoice are sent here. This is also how you sign in.</p>
+          <input id="email" name="email" type="email" required autoComplete="email" className="mt-3 h-12 w-full rounded-[12px] border border-line px-4 text-[17px] outline-none focus:border-accent" />
+
+          <label className="mt-5 flex items-start gap-3 text-[14px] leading-normal text-ink-2">
+            <input type="checkbox" name="terms" required className="mt-0.5 size-4 accent-[#0071e3]" />
+            <span>
+              I agree to the <Link href="/terms-conditions/" target="_blank">Terms &amp; Conditions</Link>,{" "}
+              <Link href="/privacy-policy/" target="_blank">Privacy Policy</Link> and <Link href="/refund-policy/" target="_blank">Refund Policy</Link>.
+            </span>
+          </label>
+          <label className="mt-3 flex items-start gap-3 text-[14px] leading-normal text-ink-2">
+            <input type="checkbox" name="marketing" className="mt-0.5 size-4 accent-[#0071e3]" />
+            <span>Send me news about new courses and offers (optional, unsubscribe anytime).</span>
+          </label>
+        </div>
+
+        {error && (
+          <p role="alert" className="rounded-[12px] bg-[#fdecec] px-4 py-3 text-[15px] text-[#8a1f1f]">
+            {error}
+          </p>
+        )}
+
+        <button type="submit" disabled={!canPay || pending || Boolean(handoff)} className="btn btn-primary btn-lg disabled:opacity-50">
+          {pending || handoff ? "Opening secure payment…" : "Continue to secure payment"}
+        </button>
+        <p className="text-center text-[13px] text-muted">
+          Card details are entered on Authorize.Net&apos;s secure page. We never see or store your card number.
+        </p>
+      </form>
+
+      {handoff && (
+        <form ref={postRef} method="post" action={handoff.url} className="hidden">
+          <input type="hidden" name="token" value={handoff.token} />
+        </form>
+      )}
+    </>
+  );
+}

@@ -1,0 +1,149 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { audit } from "./audit";
+import { requireStaff } from "./auth";
+import { grantCourses, reverseOrder } from "./fulfillment";
+import { createAdminClient } from "./supabase/admin";
+
+// Every back-office write: role + 2FA check (requireStaff) → service-role write → audit_log.
+
+export type AdminState = { ok?: boolean; error?: string; message?: string } | null;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
+const cents = (v: string) => Math.round(Number(v.replace(/[^0-9.]/g, "")) * 100);
+
+async function userIdForEmail(email: string, create: boolean): Promise<string | null> {
+  const db = createAdminClient();
+  const { data: p } = await db.from("profiles").select("id").ilike("email", email).maybeSingle();
+  if (p) return p.id;
+  if (!create) return null;
+  const { data, error } = await db.auth.admin.createUser({ email, email_confirm: true });
+  if (error || !data.user) throw new Error(error?.message ?? "createUser failed");
+  return data.user.id;
+}
+
+// ───────────── Courses & bundles ─────────────
+
+export async function updateCourse(_: AdminState, f: FormData): Promise<AdminState> {
+  const me = await requireStaff({ admin: true });
+  const id = str(f, "id");
+  const price = cents(str(f, "price"));
+  const regular = cents(str(f, "regular"));
+  if (!(price > 0) || !(regular > 0)) return { error: "Prices must be positive." };
+  const db = createAdminClient();
+  const { data: before } = await db.from("courses").select("price_cents, regular_price_cents, active").eq("id", id).single();
+  const after = { price_cents: price, regular_price_cents: regular, active: f.get("active") === "on", updated_at: new Date().toISOString() };
+  await db.from("courses").update(after).eq("id", id);
+  await audit(me, "course.update", { type: "course", id }, before, after);
+  revalidatePath("/admin/courses/");
+  return { ok: true, message: "Saved." };
+}
+
+export async function updateBundle(_: AdminState, f: FormData): Promise<AdminState> {
+  const me = await requireStaff({ admin: true });
+  const id = str(f, "id");
+  const price = cents(str(f, "price"));
+  const name = str(f, "name");
+  if (!(price > 0) || !name) return { error: "Name and a positive price are required." };
+  const db = createAdminClient();
+  const { data: before } = await db.from("bundles").select("name, price_cents, active").eq("id", id).single();
+  const after = { name, price_cents: price, active: f.get("active") === "on", updated_at: new Date().toISOString() };
+  await db.from("bundles").update(after).eq("id", id);
+  await audit(me, "bundle.update", { type: "bundle", id }, before, after);
+  revalidatePath("/admin/bundles/");
+  return { ok: true, message: "Saved." };
+}
+
+// ───────────── Affiliates ─────────────
+
+export async function createAffiliate(_: AdminState, f: FormData): Promise<AdminState> {
+  const me = await requireStaff({ admin: true });
+  const email = str(f, "email").toLowerCase();
+  const name = str(f, "name");
+  if (!EMAIL.test(email) || !name) return { error: "Name and a valid email are required." };
+  const db = createAdminClient();
+  const uid = await userIdForEmail(email, true);
+  const { data: prof } = await db.from("profiles").select("role").eq("id", uid!).single();
+  if (prof && prof.role !== "customer" && prof.role !== "affiliate") return { error: "This email belongs to a staff account." };
+  await db.from("profiles").update({ role: "affiliate", full_name: name }).eq("id", uid!);
+  const { data: aff, error } = await db.from("affiliates").upsert({ user_id: uid!, name, status: "active" }, { onConflict: "user_id" }).select("id").single();
+  if (error) return { error: "Could not create the partner." };
+  await audit(me, "affiliate.create", { type: "affiliate", id: aff.id }, null, { email, name });
+  revalidatePath("/admin/affiliates/");
+  return { ok: true, message: `Partner created. They sign in at /partners/login/ with ${email}.` };
+}
+
+export async function updateAffiliate(_: AdminState, f: FormData): Promise<AdminState> {
+  const me = await requireStaff({ admin: true });
+  const id = str(f, "id");
+  const db = createAdminClient();
+  const { data: before } = await db.from("affiliates").select("status, allowed_bundle_ids, allowed_course_ids, user_id").eq("id", id).single();
+  if (!before) return { error: "Partner not found." };
+  const after = {
+    status: f.get("active") === "on" ? "active" : "suspended",
+    allowed_bundle_ids: f.getAll("bundles").map(String),
+    allowed_course_ids: f.getAll("courses").map(String),
+  };
+  await db.from("affiliates").update(after).eq("id", id);
+  await db.from("profiles").update({ status: after.status }).eq("id", before.user_id);
+  if (after.status === "suspended") await db.from("payment_links").update({ status: "disabled" }).eq("affiliate_id", id);
+  await audit(me, "affiliate.update", { type: "affiliate", id }, before, after);
+  revalidatePath("/admin/affiliates/");
+  return { ok: true, message: "Saved." };
+}
+
+// ───────────── Customers & access ─────────────
+
+/** Gives a customer access without payment (testing, goodwill). Logged in audit_log. */
+export async function grantAccess(_: AdminState, f: FormData): Promise<AdminState> {
+  const me = await requireStaff();
+  const email = str(f, "email").toLowerCase();
+  const courseIds = f.getAll("courses").map(String);
+  const note = str(f, "note") || "Granted in back office";
+  if (!EMAIL.test(email) || courseIds.length === 0) return { error: "A valid email and at least one course are required." };
+  const uid = await userIdForEmail(email, true);
+  const { data: prof } = await createAdminClient().from("profiles").select("role").eq("id", uid!).single();
+  if (prof?.role !== "customer") return { error: "Access can only be granted to customer accounts." };
+  await grantCourses(uid!, courseIds, null, me.id, note);
+  await audit(me, "entitlement.grant", { type: "customer", id: uid! }, null, { courseIds, note });
+  revalidatePath("/admin/customers/");
+  return { ok: true, message: `Access granted to ${email}. They sign in at /account/login/.` };
+}
+
+export async function revokeAccess(f: FormData) {
+  const me = await requireStaff();
+  const customerId = str(f, "customer");
+  const courseId = str(f, "course");
+  await createAdminClient().from("entitlements").update({ revoked_at: new Date().toISOString() }).eq("customer_id", customerId).eq("course_id", courseId);
+  await audit(me, "entitlement.revoke", { type: "customer", id: customerId }, null, { courseId });
+  revalidatePath("/admin/customers/");
+}
+
+// ───────────── Orders ─────────────
+
+export async function markOrder(f: FormData) {
+  const me = await requireStaff({ admin: true });
+  const ref = str(f, "ref");
+  const status = str(f, "status");
+  if (status !== "refunded" && status !== "chargeback") return;
+  await reverseOrder(ref, status, me);
+  revalidatePath("/admin/orders/");
+}
+
+// ───────────── Staff ─────────────
+
+export async function setStaff(_: AdminState, f: FormData): Promise<AdminState> {
+  const me = await requireStaff({ admin: true });
+  const email = str(f, "email").toLowerCase();
+  const role = str(f, "role");
+  if (!EMAIL.test(email) || !["support", "admin", "customer"].includes(role)) return { error: "Valid email and role required." };
+  const uid = await userIdForEmail(email, false);
+  if (!uid) return { error: "Create the user first in Supabase (Authentication → Add user, with a password), then set the role here." };
+  if (uid === me.id) return { error: "You cannot change your own role." };
+  const db = createAdminClient();
+  const { data: before } = await db.from("profiles").select("role").eq("id", uid).single();
+  await db.from("profiles").update({ role }).eq("id", uid);
+  await audit(me, "staff.role", { type: "profile", id: uid }, before, { role });
+  revalidatePath("/admin/staff/");
+  return { ok: true, message: role === "customer" ? "Back-office access removed." : `Role set to ${role}. They set up 2FA on first sign-in.` };
+}

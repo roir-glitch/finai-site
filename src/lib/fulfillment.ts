@@ -1,0 +1,113 @@
+import "server-only";
+import { audit } from "./audit";
+import { sendEmail } from "./email";
+import { formatUsd } from "./format";
+import { createAdminClient } from "./supabase/admin";
+
+// One idempotent job after an approved payment (docs/SPEC.md §4).
+// The UPDATE ... WHERE status='pending' is the lock: only one caller can win it, so the
+// same transaction never creates two orders, invoices or entitlements.
+
+export interface ApprovedPayment {
+  ref: string;
+  transId: string;
+  amountCents: number;
+  cardLast4: string | null;
+  cardBrand: string | null;
+  phone: string | null;
+}
+
+export type FulfillResult = "fulfilled" | "already_done" | "unknown_order" | "amount_mismatch";
+
+async function findOrCreateUser(email: string): Promise<string> {
+  const db = createAdminClient();
+  const { data: existing } = await db.from("profiles").select("id").ilike("email", email).maybeSingle();
+  if (existing) return existing.id;
+  const { data, error } = await db.auth.admin.createUser({ email, email_confirm: true });
+  if (error || !data.user) throw new Error(`createUser: ${error?.message}`);
+  return data.user.id;
+}
+
+export async function grantCourses(customerId: string, courseIds: string[], orderId: string | null, grantedBy: string | null, note?: string) {
+  if (!courseIds.length) return;
+  const db = createAdminClient();
+  const rows = courseIds.map((course_id) => ({
+    customer_id: customerId,
+    course_id,
+    order_id: orderId,
+    granted_by: grantedBy,
+    note: note ?? null,
+    granted_at: new Date().toISOString(),
+    revoked_at: null,
+  }));
+  const { error } = await db.from("entitlements").upsert(rows, { onConflict: "customer_id,course_id" });
+  if (error) throw new Error(`entitlements: ${error.message}`);
+}
+
+export async function fulfillApprovedPayment(p: ApprovedPayment): Promise<FulfillResult> {
+  const db = createAdminClient();
+  const { data: order } = await db.from("orders").select("*").eq("ref", p.ref).maybeSingle();
+  if (!order) return "unknown_order";
+  if (order.status !== "pending") return "already_done";
+  if (order.amount_cents !== p.amountCents) {
+    await audit(null, "payment.amount_mismatch", { type: "order", id: order.id }, { expected: order.amount_cents }, { got: p.amountCents, transId: p.transId });
+    await sendEmail(process.env.ADMIN_ALERT_EMAIL || "support@finaisolutions.co", "admin_alert", `Amount mismatch on order ${p.ref}`,
+      `Expected ${formatUsd(order.amount_cents)}, Authorize.Net reported ${formatUsd(p.amountCents)} (transaction ${p.transId}). Not fulfilled.`);
+    return "amount_mismatch";
+  }
+
+  const customerId = order.customer_id ?? (await findOrCreateUser(order.customer_email));
+  const { data: won } = await db
+    .from("orders")
+    .update({
+      status: "approved",
+      customer_id: customerId,
+      authnet_transaction_id: p.transId,
+      card_last4: p.cardLast4,
+      card_brand: p.cardBrand,
+      customer_phone: order.customer_phone ?? p.phone,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", order.id)
+    .eq("status", "pending")
+    .select("id")
+    .maybeSingle();
+  if (!won) return "already_done";
+
+  await grantCourses(customerId, order.course_ids, order.id, null);
+  const { data: invoice } = await db.from("invoices").insert({ order_id: order.id }).select("number").single();
+
+  const { data: courses } = await db.from("courses").select("title").in("id", order.course_ids);
+  const list = (courses ?? []).map((c) => `• ${c.title}`).join("\n");
+  await sendEmail(order.customer_email, "purchase_confirmation", `Your FINAI order ${p.ref} – invoice #${invoice?.number ?? ""}`,
+    `Thank you for your purchase.\n\nOrder: ${p.ref}\nInvoice: #${invoice?.number ?? ""}\nAmount: ${formatUsd(p.amountCents)}\nCard: •••• ${p.cardLast4 ?? ""}\n\nCourses:\n${list}`);
+  await sendEmail(order.customer_email, "access_ready", "Your courses are ready",
+    `Your courses are ready in your personal area. Sign in with this email address at /account/login/ – we will email you a one-time sign-in link.`);
+
+  if (order.affiliate_id) {
+    const { data: aff } = await db.from("affiliates").select("user_id").eq("id", order.affiliate_id).maybeSingle();
+    const { data: affProfile } = aff ? await db.from("profiles").select("email").eq("id", aff.user_id).maybeSingle() : { data: null };
+    if (affProfile?.email) {
+      await sendEmail(affProfile.email, "affiliate_new_transaction", "New approved transaction from your link",
+        `A payment of ${formatUsd(p.amountCents)} through your link was approved (order ${p.ref}).`);
+    }
+  }
+  await audit(null, "order.approved", { type: "order", id: order.id }, null, { ref: p.ref, transId: p.transId });
+  return "fulfilled";
+}
+
+/** Refund / void / chargeback: mark the order and revoke the access it granted. */
+export async function reverseOrder(ref: string, newStatus: "refunded" | "chargeback", actor: { id: string; email: string } | null) {
+  const db = createAdminClient();
+  const { data: order } = await db.from("orders").select("*").eq("ref", ref).maybeSingle();
+  if (!order || order.status === newStatus) return;
+  await db.from("orders").update({ status: newStatus, updated_at: new Date().toISOString() }).eq("id", order.id);
+  await db.from("entitlements").update({ revoked_at: new Date().toISOString() }).eq("order_id", order.id).is("revoked_at", null);
+  if (newStatus === "refunded") {
+    await sendEmail(order.customer_email, "refund_confirmation", `Refund for order ${ref}`,
+      `Your refund of ${formatUsd(order.amount_cents)} for order ${ref} has been processed.`);
+  }
+  await sendEmail(process.env.ADMIN_ALERT_EMAIL || "support@finaisolutions.co", "admin_alert", `Order ${ref} ${newStatus}`,
+    `Order ${ref} (${formatUsd(order.amount_cents)}, ${order.customer_email}) was marked ${newStatus}. Access revoked.`);
+  await audit(actor, `order.${newStatus}`, { type: "order", id: order.id }, { status: order.status }, { status: newStatus });
+}

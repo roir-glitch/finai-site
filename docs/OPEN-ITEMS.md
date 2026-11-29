@@ -4,8 +4,8 @@ Things the build needs but that are not decided or not verified. Add to this lis
 
 | # | Item | Owner | Status |
 | --- | --- | --- | --- |
-| 1 | Which courses belong to each bundle (B3, B5, B7, B15) | Afik | Open – set in back office |
-| 2 | Where the course files (eBook PDFs) are today; upload them in back office | Afik | Open |
+| 1 | Which courses belong to each bundle | Afik | Closed 2026-11-29 – customer picks |
+| 2 | Course content | Afik | Closed 2026-11-29 – new video courses written by AI agents, reviewed by AI reviewer |
 | 3 | Are the testimonials on the live site from real customers? | Afik | Open – not copied until confirmed |
 | 4 | Migrate existing WooCommerce customers and their access? | Afik | Open – not in first build |
 | 5 | Marketing email provider (default: Mailgun, separate domain) | Afik | Open |
@@ -23,3 +23,10 @@ Things the build needs but that are not decided or not verified. Add to this lis
 | 17 | Home stats (12+ domains, 50+ projects, 2,400+ pages, 98% success rate) copied from the live site. Confirm they are accurate, especially "98% Success Rate". | Afik | Open |
 | 18 | The live Home "View All" link goes to /products/, which is a 404 there. New site links to /courses/ and redirects /products/ to /courses/. | – | Done (info) |
 | 19 | Colours for 4 categories not in DESIGN.md (AI Creativity, AI Ethics, Data Science, Machine Learning) picked from the same family; contrast checked by a unit test. | Afik | Open – approve or change |
+| 20 | Pricing page: Enterprise plan ($1,000, "All 16+ eBooks") has no matching bundle (B7 = 7 courses for $1,000; B15 = 15 for $1,500). Starter → B3 and Professional → B5 match by price. What should Enterprise sell? | Afik | Open – button shows "not available" until decided |
+| 21 | Pricing page and product pages still describe eBooks (pages). Switch copy to "50 video lessons" when videos are produced. | Afik | Open |
+| 22 | Video production service (TTS voice or avatar) and video hosting | Afik | Open – content first |
+| 23 | Make the GitHub repo private (owner: roir-glitch) | Roi | Open – recommended before payments go live |
+| 24 | Invoice PDF file (invoice number + email exist; PDF generation not built yet) | Build | Open |
+| 25 | Real email sending (Mailgun) – notifications are logged only | Afik | Open |
+| 26 | /api/product-signal (payment-links system) – needs that system's signal spec | Afik | Open |

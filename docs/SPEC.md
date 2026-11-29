@@ -14,6 +14,9 @@ Rebuild the FINAI SOLUTIONS courses site in code, without WordPress.
 
 ## 2. Courses and bundles
 
+> **Owner decisions 2026-11-29:** each course becomes a **video course: 50 lessons × ~4 minutes, English, with a 4-question comprehension quiz after every lesson**. It replaces the eBook. Content is written by AI writer agents and checked by a separate AI reviewer agent before import. Videos are produced later from the reviewed scripts and slides. **Bundles: the customer picks the courses** (3 / 5 / 7 / 15) at checkout. Until videos exist, product pages keep the current eBook copy (we do not advertise video that is not there yet).
+
+
 - 16 courses, sold as eBooks, 8 categories, 3 levels (Beginner / Intermediate / Advanced). Extract the exact list, copy, prices and images from the live site (see §10). Product URL pattern: `/product/<slug>/`.
 - The admin must be able to add courses, categories and new fields/topics from the back office, with no code change.
 - Bundles for sale (payment links and site), seed exactly:
@@ -25,7 +28,7 @@ Rebuild the FINAI SOLUTIONS courses site in code, without WordPress.
 | B7 | 7 | 1,000 |
 | B15 | 15 | 1,500 |
 
-- Which courses belong to each bundle is NOT decided. Leave `bundle_courses` empty; the admin sets it in the back office. A bundle whose course list is incomplete is blocked from sale, with a clear admin warning.
+- The customer chooses exactly N distinct active courses for a bundle at checkout; the server validates the choice and the price.
 - The public Pricing page reproduces the current site exactly (Starter $250 / Professional $400 / Enterprise $1,000, as shown live). Owner confirmed the mismatch with the four bundles is acceptable.
 
 ## 3. Purchase and checkout
@@ -55,6 +58,9 @@ One idempotent job (one transaction can never create two orders, invoices or ent
 Payment-links system integration: `POST /api/product-signal`, HMAC-signed with `PRODUCT_SIGNAL_SECRET`. The company's separate payment-links system calls it when an AUTHORIZE payment it processed is approved; this site runs the same fulfillment job. The exact field names come from that system's `docs/PRODUCT-SITE-SIGNAL.md` — ask the owner for it before finalizing fields.
 
 ## 5. Customer area (`/account`)
+
+- Course player: modules and lessons, progress per course, lesson page with video (when produced), key-point slides, full lesson text, and the end-of-lesson quiz. Quizzes are graded on the server; answers are never sent to the browser before submitting.
+- Lesson content is readable only with an active entitlement (RLS). Course content never goes into this public repo; it is imported in the back office (`/admin/content/`).
 
 - Sign-in by email magic link (Supabase Auth). Account is created automatically after an approved payment.
 - My courses: every purchased course (single or from a bundle), read online + download via short-lived signed URLs only.
@@ -108,7 +114,7 @@ Marketing:
 
 ## 9. Data model (Supabase, RLS on every table, deny by default)
 
-`courses`, `categories`, `bundles`, `bundle_courses`, `customers`, `orders`, `entitlements`, `invoices`, `affiliates`, `payment_links`, `staff`, `audit_log`, `email_log`, `marketing_lists`, `marketing_campaigns`, `marketing_events`, `unsubscribes`.
+`courses`, `categories`, `bundles`, `lessons`, `lesson_progress`, `profiles` (customers, partners and staff, with `role`), `orders`, `entitlements`, `invoices`, `affiliates`, `payment_links`, `staff`, `audit_log`, `email_log`, `marketing_lists`, `marketing_campaigns`, `marketing_events`, `unsubscribes`.
 
 - `orders.source`: `site | payment_link | payment_links_system`; `orders.status`: `pending | approved | declined | refunded | chargeback`.
 - Never store card number, CVV or expiry. Store only card last 4 and brand.

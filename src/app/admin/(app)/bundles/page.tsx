@@ -1,0 +1,30 @@
+import { requireStaff } from "@/lib/auth";
+import { ActionForm } from "@/components/admin/ActionForm";
+import { PageTitle, inputCls } from "@/components/admin/ui";
+import { updateBundle } from "@/lib/admin-actions";
+import { createAdminClient } from "@/lib/supabase/admin";
+
+export default async function Bundles() {
+  await requireStaff();
+  const { data: bundles } = await createAdminClient().from("bundles").select("*").order("course_count");
+  return (
+    <>
+      <PageTitle title="Bundles." sub="The customer picks the courses at checkout. Checkout link for each bundle: /checkout/?bundle=CODE" />
+      <div className="flex flex-col gap-3">
+        {(bundles ?? []).map((b) => (
+          <div key={b.id} className="rounded-[16px] bg-surface p-5">
+            <p className="text-[13px] text-muted">{b.code} · customer picks {b.course_count} courses · <a href={`/checkout/?bundle=${b.code}`}>open checkout</a></p>
+            <ActionForm action={updateBundle} className="mt-3">
+              <input type="hidden" name="id" value={b.id} />
+              <div className="flex flex-wrap items-center gap-4 text-[13px]">
+                <label className="flex items-center gap-2">Name<input name="name" defaultValue={b.name} className={`${inputCls} w-64`} /></label>
+                <label className="flex items-center gap-2">Price $<input name="price" defaultValue={(b.price_cents / 100).toFixed(2)} className={`${inputCls} w-28`} /></label>
+                <label className="flex items-center gap-2"><input type="checkbox" name="active" defaultChecked={b.active} />On sale</label>
+              </div>
+            </ActionForm>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
