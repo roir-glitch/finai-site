@@ -2,7 +2,7 @@
 
 ## 1. Database (Supabase, project `finai-site`)
 1. Supabase → project `finai-site` → **SQL Editor** → New query.
-2. Paste the whole file `supabase/setup.sql` → **Run**. It creates all tables, security rules and the 16 courses + 4 bundles.
+2. Run `supabase/setup-1-schema.sql` (tables + security), then `supabase/setup-2-catalog.sql` (16 courses + 4 bundles), each in a new query tab. (`setup.sql` = both in one file.)
 3. **Project Settings → API**: copy `Project URL`, `anon public` key and `service_role` key.
 4. **Authentication → URL Configuration**: Site URL = the Vercel address; add `https://<vercel-address>/**` to Redirect URLs.
 
