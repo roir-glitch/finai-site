@@ -1,0 +1,34 @@
+"use server";
+import { audit } from "./audit";
+import { requireStaff } from "./auth";
+import { createAdminClient } from "./supabase/admin";
+
+// Lesson narration files go straight from the admin's browser to private Supabase Storage
+// with a one-time signed upload URL (no size limit from the web host in between).
+
+const SLUG = /^[a-z0-9-]{3,80}$/;
+
+export async function createMediaUpload(slug: string, number: number) {
+  await requireStaff({ admin: true });
+  if (!SLUG.test(slug) || !Number.isInteger(number) || number < 1 || number > 200) return { error: "Bad file name." };
+  const db = createAdminClient();
+  const { data: course } = await db.from("courses").select("id").eq("slug", slug).maybeSingle();
+  if (!course) return { error: `Unknown course ${slug}` };
+  const { data: lesson } = await db.from("lessons").select("id").eq("course_id", course.id).eq("number", number).maybeSingle();
+  if (!lesson) return { error: `${slug} lesson ${number} is not imported yet` };
+  const path = `audio/${slug}/${String(number).padStart(2, "0")}.mp3`;
+  const { data, error } = await db.storage.from("course-files").createSignedUploadUrl(path, { upsert: true });
+  if (error || !data) return { error: error?.message ?? "Could not create upload URL." };
+  return { path, token: data.token };
+}
+
+export async function confirmMediaUpload(slug: string, number: number, path: string) {
+  const me = await requireStaff({ admin: true });
+  if (path !== `audio/${slug}/${String(number).padStart(2, "0")}.mp3`) return { error: "Path mismatch." };
+  const db = createAdminClient();
+  const { data: course } = await db.from("courses").select("id").eq("slug", slug).single();
+  const { error } = await db.from("lessons").update({ video_path: path, updated_at: new Date().toISOString() }).eq("course_id", course!.id).eq("number", number);
+  if (error) return { error: error.message };
+  if (number === 1) await audit(me, "media.upload", { type: "course", id: slug }, null, { first: path });
+  return { ok: true };
+}

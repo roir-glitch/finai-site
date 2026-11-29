@@ -10,6 +10,7 @@ const nav = [
   ["/admin/affiliates/", "Partners"],
   ["/admin/courses/", "Courses"],
   ["/admin/content/", "Content"],
+  ["/admin/media/", "Narration"],
   ["/admin/bundles/", "Bundles"],
   ["/admin/staff/", "Staff"],
   ["/admin/logs/", "Logs"],

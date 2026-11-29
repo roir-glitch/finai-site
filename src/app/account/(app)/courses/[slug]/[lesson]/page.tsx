@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { LessonPlayer } from "@/components/LessonPlayer";
 import { Quiz, type QuizQuestion } from "@/components/Quiz";
 import { requireCustomer } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -49,12 +50,14 @@ export default async function LessonPage({ params }: { params: Promise<{ slug: s
       <p className="mt-6 text-[13px] font-semibold text-muted">Module {lesson.module_number} · {lesson.module_title} · Lesson {lesson.number}{count ? ` of ${count}` : ""}</p>
       <h1 className="mt-2 text-[34px] leading-[1.15] font-bold tracking-[-0.025em]">{lesson.title}</h1>
 
-      <div className="mt-6 overflow-hidden rounded-[24px] bg-ink">
-        {videoUrl ? (
-          <video controls preload="metadata" className="aspect-video w-full" src={videoUrl} controlsList="nodownload" />
+      <div className="mt-6">
+        {videoUrl && /\.(mp3|m4a|ogg|opus)(\?|$)/i.test(lesson.video_path ?? "") ? (
+          <LessonPlayer audioUrl={videoUrl} title={lesson.title} slides={slides} />
+        ) : videoUrl ? (
+          <video controls preload="metadata" className="aspect-video w-full rounded-[24px] bg-ink" src={videoUrl} controlsList="nodownload" />
         ) : (
-          <div className="grid aspect-video place-items-center px-6 text-center text-[17px] text-muted-on-dark">
-            The video for this lesson is in production. Read the lesson below and take the quiz.
+          <div className="grid aspect-video place-items-center rounded-[24px] bg-ink px-6 text-center text-[17px] text-muted-on-dark">
+            The narration for this lesson is in production. Read the lesson below and take the quiz.
           </div>
         )}
       </div>
