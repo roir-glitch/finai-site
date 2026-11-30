@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useMemo, useRef, useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { startCheckout } from "@/lib/checkout-actions";
 
 export interface PickableCourse {
@@ -24,7 +24,6 @@ export function CheckoutForm({ kind, slug, code, linkToken, pickCount = 0, cours
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const [handoff, setHandoff] = useState<{ url: string; token: string } | null>(null);
-  const postRef = useRef<HTMLFormElement>(null);
   const needPicks = kind === "bundle";
   const remaining = pickCount - picked.length;
   const canPay = !needPicks || remaining === 0;
@@ -46,10 +45,15 @@ export function CheckoutForm({ kind, slug, code, linkToken, pickCount = 0, cours
     for (const id of picked) fd.append("courseIds", id);
     setError(null);
     start(async () => {
-      const r = await startCheckout(fd);
+      let r: Awaited<ReturnType<typeof startCheckout>>;
+      try {
+        r = await startCheckout(fd);
+      } catch {
+        return setError("Could not open the payment page. Please refresh this page and try again.");
+      }
       if (!r.ok) return setError(r.error);
       setHandoff({ url: r.formUrl, token: r.token });
-      requestAnimationFrame(() => postRef.current?.submit());
+      postToPaymentPage(r.formUrl, r.token);
     });
   }
 
@@ -125,16 +129,35 @@ export function CheckoutForm({ kind, slug, code, linkToken, pickCount = 0, cours
         <button type="submit" disabled={!canPay || pending || Boolean(handoff)} className="btn btn-primary btn-lg disabled:opacity-50">
           {pending || handoff ? "Opening secure payment…" : "Continue to secure payment"}
         </button>
+        {handoff && (
+          <p className="text-center text-[14px] text-ink-2">
+            Taking long?{" "}
+            <button type="button" onClick={() => postToPaymentPage(handoff.url, handoff.token)} className="font-semibold text-link underline">
+              Open the payment page
+            </button>
+          </p>
+        )}
         <p className="text-center text-[13px] text-muted">
           Card details are entered on Authorize.Net&apos;s secure page. We never see or store your card number.
         </p>
       </form>
 
-      {handoff && (
-        <form ref={postRef} method="post" action={handoff.url} className="hidden">
-          <input type="hidden" name="token" value={handoff.token} />
-        </form>
-      )}
+
     </>
   );
+}
+
+/** Posts the Accept Hosted token straight away, without waiting for React to render a form. */
+function postToPaymentPage(url: string, token: string) {
+  const f = document.createElement("form");
+  f.method = "post";
+  f.action = url;
+  f.style.display = "none";
+  const i = document.createElement("input");
+  i.type = "hidden";
+  i.name = "token";
+  i.value = token;
+  f.appendChild(i);
+  document.body.appendChild(f);
+  f.submit();
 }
