@@ -15,6 +15,12 @@ describe("verifyWebhookSignature", () => {
     expect(verifyWebhookSignature(body, sign(body))).toBe(true);
     expect(verifyWebhookSignature(body, sign(body).toLowerCase())).toBe(true);
   });
+  it("accepts a signature made with the hex key as bytes", () => {
+    const hexKey = "00112233445566778899AABBCCDDEEFF";
+    process.env.AUTHORIZENET_SIGNATURE_KEY = hexKey;
+    const sig = `sha512=${createHmac("sha512", Buffer.from(hexKey, "hex")).update(body).digest("hex").toUpperCase()}`;
+    expect(verifyWebhookSignature(body, sig)).toBe(true);
+  });
   it("rejects a tampered body, wrong key, missing header or missing key", () => {
     process.env.AUTHORIZENET_SIGNATURE_KEY = KEY;
     expect(verifyWebhookSignature(body + " ", sign(body))).toBe(false);

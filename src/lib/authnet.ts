@@ -106,7 +106,12 @@ export function verifyWebhookSignature(rawBody: string, header: string | null): 
   const key = process.env.AUTHORIZENET_SIGNATURE_KEY;
   if (!key || !header) return false;
   const given = header.replace(/^sha512=/i, "").trim().toUpperCase();
-  const expected = createHmac("sha512", key).update(rawBody, "utf8").digest("hex").toUpperCase();
-  if (given.length !== expected.length) return false;
-  return timingSafeEqual(Buffer.from(given), Buffer.from(expected));
+  // Authorize.Net's samples differ on whether the hex Signature Key is used as text or as
+  // bytes; accept either form (both require knowing the secret key).
+  const keys: (string | Buffer)[] = [key];
+  if (/^[0-9a-f]+$/i.test(key) && key.length % 2 === 0) keys.push(Buffer.from(key, "hex"));
+  return keys.some((k) => {
+    const expected = createHmac("sha512", k).update(rawBody, "utf8").digest("hex").toUpperCase();
+    return given.length === expected.length && timingSafeEqual(Buffer.from(given), Buffer.from(expected));
+  });
 }
