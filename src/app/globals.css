@@ -51,6 +51,44 @@
 }
 
 @layer components {
+  /* Form fields: clearly visible box, label above, strong focus ring */
+  .field {
+    display: block;
+    width: 100%;
+    min-height: 48px;
+    padding: 12px 16px;
+    font-size: 17px;
+    color: var(--color-ink);
+    background: #f5f5f7;
+    border: 1.5px solid #aeaeb2;
+    border-radius: 12px;
+    outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
+  }
+  .field::placeholder {
+    color: #8e8e93;
+  }
+  .field:hover {
+    border-color: #6e6e73;
+  }
+  .field:focus {
+    background: #ffffff;
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 4px rgba(0, 113, 227, 0.18);
+  }
+  .field-label {
+    display: block;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+  .check {
+    width: 20px;
+    height: 20px;
+    flex: none;
+    accent-color: var(--color-accent);
+    cursor: pointer;
+  }
   /* Section heading scale */
   .eyebrow {
     font-size: 17px;

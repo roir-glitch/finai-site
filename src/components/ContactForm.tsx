@@ -5,7 +5,7 @@ import { contactCopy as copy } from "@/content/pages";
 import { company } from "@/content/site";
 
 const field =
-  "mt-1.5 block w-full rounded-[12px] border border-line bg-surface px-4 py-3 text-[16px] text-ink placeholder:text-muted focus:border-accent focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent";
+  "field mt-1.5";
 
 export function ContactForm() {
   const [sent, setSent] = useState(false);

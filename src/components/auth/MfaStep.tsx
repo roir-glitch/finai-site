@@ -52,7 +52,7 @@ export function MfaStep() {
         <p className="text-[15px] text-ink-2">Enter the 6-digit code from your authenticator app.</p>
       )}
       <label className="flex flex-col gap-1.5 text-[15px] font-semibold">Code
-        <input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required className="h-12 rounded-[12px] border border-line px-4 text-center text-[22px] tracking-[0.3em] outline-none focus:border-accent" />
+        <input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required placeholder="000000" className="field text-center text-[22px] tracking-[0.3em]" />
       </label>
       {error && <p role="alert" className="text-[14px] text-[#8a1f1f]">{error}</p>}
       <button type="submit" disabled={busy || !factorId} className="btn btn-primary btn-lg disabled:opacity-50">{busy ? "Checking…" : "Verify"}</button>

@@ -81,10 +81,10 @@ export function CheckoutForm({ kind, slug, code, linkToken, pickCount = 0, cours
                       <li key={c.id}>
                         <label
                           className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-[12px] border px-3.5 py-2.5 text-[15px] ${
-                            on ? "border-accent bg-[#f0f6fe]" : "border-line"
+                            on ? "border-accent bg-[#f0f6fe]" : "border-[#c7c7cc] hover:border-[#6e6e73]"
                           } ${disabled ? "cursor-not-allowed opacity-50" : ""}`}
                         >
-                          <input type="checkbox" checked={on} disabled={disabled} onChange={() => toggle(c.id)} className="size-4 accent-[#0071e3]" />
+                          <input type="checkbox" checked={on} disabled={disabled} onChange={() => toggle(c.id)} className="check" />
                           {c.title}
                         </label>
                       </li>
@@ -97,21 +97,21 @@ export function CheckoutForm({ kind, slug, code, linkToken, pickCount = 0, cours
         )}
 
         <div className="rounded-[20px] bg-surface p-6 shadow-[var(--shadow-card)]">
-          <label htmlFor="email" className="text-[15px] font-semibold">
+          <label htmlFor="email" className="field-label">
             Email address
           </label>
           <p className="mt-1 text-[13px] text-muted">Your courses and invoice are sent here. This is also how you sign in.</p>
-          <input id="email" name="email" type="email" required autoComplete="email" className="mt-3 h-12 w-full rounded-[12px] border border-line px-4 text-[17px] outline-none focus:border-accent" />
+          <input id="email" name="email" type="email" required autoComplete="email" placeholder="you@example.com" className="field mt-3" />
 
           <label className="mt-5 flex items-start gap-3 text-[14px] leading-normal text-ink-2">
-            <input type="checkbox" name="terms" required className="mt-0.5 size-4 accent-[#0071e3]" />
+            <input type="checkbox" name="terms" required className="check" />
             <span>
               I agree to the <Link href="/terms-conditions/" target="_blank">Terms &amp; Conditions</Link>,{" "}
               <Link href="/privacy-policy/" target="_blank">Privacy Policy</Link> and <Link href="/refund-policy/" target="_blank">Refund Policy</Link>.
             </span>
           </label>
           <label className="mt-3 flex items-start gap-3 text-[14px] leading-normal text-ink-2">
-            <input type="checkbox" name="marketing" className="mt-0.5 size-4 accent-[#0071e3]" />
+            <input type="checkbox" name="marketing" className="check" />
             <span>Send me news about new courses and offers (optional, unsubscribe anytime).</span>
           </label>
         </div>
