@@ -79,8 +79,9 @@ export async function startCheckout(form: FormData): Promise<StartResult> {
       description: item.description,
       email,
       customerIp: ip,
-      returnUrl: `${base}/checkout/return/?ref=${order.ref}`,
-      cancelUrl: `${base}/checkout/return/?ref=${order.ref}&cancelled=1`,
+      // No query strings: Accept Hosted renders a blank page when the return URLs contain "?" or "&".
+      returnUrl: `${base}/checkout/paid/${order.ref}/`,
+      cancelUrl: `${base}/checkout/cancelled/${order.ref}/`,
     });
     return { ok: true, formUrl: hostedFormUrl(), token };
   } catch {
