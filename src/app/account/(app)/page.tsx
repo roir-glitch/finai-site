@@ -181,7 +181,7 @@ export default async function AccountPage() {
                       </td>
                       <td className="px-5 py-4">{formatUsd(o.amount_cents)}</td>
                       <td className="px-5 py-4 whitespace-nowrap">{o.card_last4 ? <>•••• {o.card_last4}</> : "—"}</td>
-                      <td className="px-5 py-4">{invNo ? `#${invNo}` : "—"}</td>
+                      <td className="px-5 py-4">{invNo ? <a href={`/invoices/${invNo}`} target="_blank" rel="noopener">#{invNo} PDF</a> : "—"}</td>
                     </tr>
                   );
                 })}

@@ -10,7 +10,8 @@ export type Template =
   | "refund_confirmation"
   | "payment_failed"
   | "affiliate_new_transaction"
-  | "admin_alert";
+  | "admin_alert"
+  | "marketing";
 
 export async function sendEmail(to: string, template: Template, subject: string, body: string) {
   await createAdminClient().from("email_log").insert({ to_email: to, template, subject, body, transport: "mock" });

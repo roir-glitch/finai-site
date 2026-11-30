@@ -1,6 +1,7 @@
 import "server-only";
 import { audit } from "./audit";
 import { sendEmail } from "./email";
+import { appUrl } from "./env";
 import { formatUsd } from "./format";
 import { createAdminClient } from "./supabase/admin";
 
@@ -75,12 +76,15 @@ export async function fulfillApprovedPayment(p: ApprovedPayment): Promise<Fulfil
   if (!won) return "already_done";
 
   await grantCourses(customerId, order.course_ids, order.id, null);
+  if (order.marketing_consent) {
+    await db.from("profiles").update({ marketing_consent: true, consent_at: new Date().toISOString(), consent_source: "checkout" }).eq("id", customerId);
+  }
   const { data: invoice } = await db.from("invoices").insert({ order_id: order.id }).select("number").single();
 
   const { data: courses } = await db.from("courses").select("title").in("id", order.course_ids);
   const list = (courses ?? []).map((c) => `• ${c.title}`).join("\n");
   await sendEmail(order.customer_email, "purchase_confirmation", `Your FINAI order ${p.ref} – invoice #${invoice?.number ?? ""}`,
-    `Thank you for your purchase.\n\nOrder: ${p.ref}\nInvoice: #${invoice?.number ?? ""}\nAmount: ${formatUsd(p.amountCents)}\nCard: •••• ${p.cardLast4 ?? ""}\n\nCourses:\n${list}`);
+    `Thank you for your purchase.\n\nOrder: ${p.ref}\nInvoice: #${invoice?.number ?? ""} (download: ${appUrl()}/invoices/${invoice?.number ?? ""})\nAmount: ${formatUsd(p.amountCents)}\nCard: •••• ${p.cardLast4 ?? ""}\n\nCourses:\n${list}`);
   await sendEmail(order.customer_email, "access_ready", "Your courses are ready",
     `Your courses are ready in your personal area. Sign in with this email address at /account/login/ – we will email you a one-time sign-in link.`);
 

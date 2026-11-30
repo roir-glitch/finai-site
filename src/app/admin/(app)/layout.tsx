@@ -12,6 +12,7 @@ const nav = [
   ["/admin/content/", "Content"],
   ["/admin/media/", "Narration"],
   ["/admin/bundles/", "Bundles"],
+  ["/admin/marketing/", "Marketing"],
   ["/admin/staff/", "Staff"],
   ["/admin/logs/", "Logs"],
 ] as const;

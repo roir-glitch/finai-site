@@ -27,6 +27,8 @@ Things the build needs but that are not decided or not verified. Add to this lis
 | 21 | Pricing page and product pages still describe eBooks (pages). Switch copy to "50 video lessons" when videos are produced. | Afik | Open |
 | 22 | Video production service (TTS voice or avatar) and video hosting | Afik | Open – content first |
 | 23 | Make the GitHub repo private (owner: roir-glitch) | Roi | Open – recommended before payments go live |
-| 24 | Invoice PDF file (invoice number + email exist; PDF generation not built yet) | Build | Open |
+| 24 | Invoice PDF | Build | Done 2026-11-30 – /invoices/<number> (owner or staff) |
 | 25 | Real email sending (Mailgun) – notifications are logged only | Afik | Open |
 | 26 | /api/product-signal (payment-links system) – needs that system's signal spec | Afik | Open |
+| 27 | Run supabase/migrations/0004_marketing.sql (campaigns + unsubscribes) | Afik | Open |
+| 28 | Marketing open/click stats need a real email service with tracking | Afik | Open |
