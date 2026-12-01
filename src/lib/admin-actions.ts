@@ -4,6 +4,7 @@ import { audit } from "./audit";
 import { requireStaff } from "./auth";
 import { grantCourses, reverseOrder } from "./fulfillment";
 import { createAdminClient } from "./supabase/admin";
+import { reconcileOrder } from "./payments";
 
 // Every back-office write: role + 2FA check (requireStaff) → service-role write → audit_log.
 
@@ -127,6 +128,15 @@ export async function markOrder(f: FormData) {
   const status = str(f, "status");
   if (status !== "refunded" && status !== "chargeback") return;
   await reverseOrder(ref, status, me);
+  revalidatePath("/admin/orders/");
+}
+
+/** Asks Authorize.Net whether a pending order was paid, and fulfills it if so. */
+export async function checkOrderPayment(f: FormData) {
+  const me = await requireStaff();
+  const ref = str(f, "ref");
+  const result = await reconcileOrder(ref, { force: true });
+  await audit(me, "order.check_payment", { type: "order", id: ref }, null, { result });
   revalidatePath("/admin/orders/");
 }
 

@@ -115,3 +115,42 @@ export function verifyWebhookSignature(rawBody: string, header: string | null): 
     return given.length === expected.length && timingSafeEqual(Buffer.from(given), Buffer.from(expected));
   });
 }
+
+interface ListedTransaction {
+  transId: string;
+  invoiceNumber?: string;
+  transactionStatus?: string;
+  submitTimeUTC?: string;
+}
+
+/**
+ * Finds the transaction Authorize.Net created for one of our orders (invoiceNumber = order ref).
+ * Looks at unsettled transactions first, then at batches settled in the last 3 days.
+ * Needs the Transaction Details API enabled on the Authorize.Net account.
+ */
+export async function findTransactionIdByInvoice(ref: string): Promise<string | null> {
+  const sorting = { orderBy: "submitTimeUTC", orderDescending: "true" };
+  const unsettled = await call<{ transactions?: ListedTransaction[]; messages: Messages }>({
+    getUnsettledTransactionListRequest: { merchantAuthentication: auth(), sorting, paging: { limit: "1000", offset: "1" } },
+  });
+  if (unsettled.messages.resultCode !== "Ok") {
+    throw new Error(`Authorize.Net list: ${unsettled.messages.message.map((m) => `${m.code} ${m.text}`).join("; ")}`);
+  }
+  const hit = (unsettled.transactions ?? []).find((x) => x.invoiceNumber === ref);
+  if (hit) return hit.transId;
+
+  const now = new Date();
+  const from = new Date(now.getTime() - 3 * 24 * 3600 * 1000);
+  const fmt = (d: Date) => d.toISOString().slice(0, 19) + "Z";
+  const batches = await call<{ batchList?: { batchId: string }[]; messages: Messages }>({
+    getSettledBatchListRequest: { merchantAuthentication: auth(), includeStatistics: "false", firstSettlementDate: fmt(from), lastSettlementDate: fmt(now) },
+  });
+  for (const b of batches.batchList ?? []) {
+    const list = await call<{ transactions?: ListedTransaction[]; messages: Messages }>({
+      getTransactionListRequest: { merchantAuthentication: auth(), batchId: b.batchId, sorting, paging: { limit: "1000", offset: "1" } },
+    });
+    const found = (list.transactions ?? []).find((x) => x.invoiceNumber === ref);
+    if (found) return found.transId;
+  }
+  return null;
+}

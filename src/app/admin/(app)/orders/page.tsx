@@ -1,6 +1,6 @@
 import { requireStaff } from "@/lib/auth";
 import { PageTitle, Table, td, inputCls } from "@/components/admin/ui";
-import { markOrder } from "@/lib/admin-actions";
+import { checkOrderPayment, markOrder } from "@/lib/admin-actions";
 import { formatUsd } from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -40,6 +40,12 @@ export default async function Orders({ searchParams }: { searchParams: Promise<S
             <td className={td}>{o.source}{(o.affiliates as unknown as { name: string } | null)?.name ? ` · ${(o.affiliates as unknown as { name: string }).name}` : ""}</td>
             <td className={td}>{o.card_last4 ?? "—"}</td>
             <td className={td}>
+              {o.status === "pending" && (
+                <form action={checkOrderPayment}>
+                  <input type="hidden" name="ref" value={o.ref} />
+                  <button className="text-[12px] text-link">Check payment</button>
+                </form>
+              )}
               {o.status === "approved" && (
                 <form action={markOrder} className="flex gap-2">
                   <input type="hidden" name="ref" value={o.ref} />
@@ -51,7 +57,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<S
           </tr>
         ))}
       </Table>
-      <p className="mt-3 text-[12px] text-muted">Refunds made in Authorize.Net are picked up automatically by the webhook. Marking here revokes access and is logged.</p>
+      <p className="mt-3 text-[12px] text-muted">Payments and refunds are picked up automatically. “Check payment” asks Authorize.Net directly about a pending order; the result is in Logs › Audit. Marking refunded/chargeback revokes access and is logged.</p>
     </>
   );
 }
