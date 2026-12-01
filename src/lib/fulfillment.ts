@@ -86,7 +86,7 @@ export async function fulfillApprovedPayment(p: ApprovedPayment): Promise<Fulfil
   await sendEmail(order.customer_email, "purchase_confirmation", `Your FINAI order ${p.ref} – invoice #${invoice?.number ?? ""}`,
     `Thank you for your purchase.\n\nOrder: ${p.ref}\nInvoice: #${invoice?.number ?? ""} (download: ${appUrl()}/invoices/${invoice?.number ?? ""})\nAmount: ${formatUsd(p.amountCents)}\nCard: •••• ${p.cardLast4 ?? ""}\n\nCourses:\n${list}`);
   await sendEmail(order.customer_email, "access_ready", "Your courses are ready",
-    `Your courses are ready in your personal area. Sign in with this email address at /account/login/ – we will email you a one-time sign-in link.`);
+    `Your courses are ready in your personal area:\n${list}\n\nSign in here with this email address: ${appUrl()}/account/login/\nWe will email you a one-time sign-in link – no password needed.`);
 
   if (order.affiliate_id) {
     const { data: aff } = await db.from("affiliates").select("user_id").eq("id", order.affiliate_id).maybeSingle();
