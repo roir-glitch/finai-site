@@ -25,7 +25,8 @@ export async function sendCampaign(_: MarketingState, f: FormData): Promise<Mark
   if (f.get("preview") === "1") return { ok: true, message: `${recipients.length} recipients match this segment.` };
   if (recipients.length === 0) return { error: "No recipients match this segment." };
   for (const to of recipients) {
-    await sendEmail(to, "marketing", subject, `${body}\n\n—\nYou receive this because you agreed to hear from FINAI. Unsubscribe: ${unsubscribeUrl(to)}`);
+    const unsub = unsubscribeUrl(to);
+    await sendEmail(to, "marketing", subject, `${body}\n\n—\nYou receive this because you agreed to hear from FINAI. Unsubscribe: ${unsub}`, { unsubscribeUrl: unsub });
   }
   const { data } = await createAdminClient()
     .from("marketing_campaigns")

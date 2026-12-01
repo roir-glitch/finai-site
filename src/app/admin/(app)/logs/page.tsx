@@ -8,16 +8,16 @@ export default async function Logs({ searchParams }: { searchParams: Promise<{ t
   const db = createAdminClient();
   const emails = sp.tab === "email";
   const { data: rows } = emails
-    ? await db.from("email_log").select("id, created_at, to_email, template, subject, body, transport").order("created_at", { ascending: false }).limit(200)
+    ? await db.from("email_log").select("id, created_at, to_email, template, subject, body, transport, status").order("created_at", { ascending: false }).limit(200)
     : await db.from("audit_log").select("id, created_at, actor_email, action, target_type, target_id, after").order("created_at", { ascending: false }).limit(300);
   return (
     <>
-      <PageTitle title="Logs." sub={emails ? "Every notification email. Transport is mock until Mailgun is connected." : "Every sensitive action in the back office and in payments."} />
+      <PageTitle title="Logs." sub={emails ? "Every notification email. Status shows whether each one was sent (Resend) or only logged (mock)." : "Every sensitive action in the back office and in payments."} />
       <nav className="mb-4 flex gap-2"><a href="?tab=audit" className={`btn btn-sm ${emails ? "btn-secondary" : "btn-primary"}`}>Audit</a><a href="?tab=email" className={`btn btn-sm ${emails ? "btn-primary" : "btn-secondary"}`}>Emails</a></nav>
       {emails ? (
-        <Table head={["When", "To", "Template", "Subject", "Body"]} min={1000}>
+        <Table head={["When", "To", "Template", "Status", "Subject", "Body"]} min={1000}>
           {(rows ?? []).map((r: Record<string, unknown>) => (
-            <tr key={String(r.id)}><td className={td}>{new Date(String(r.created_at)).toLocaleString("en-GB")}</td><td className={`${td} break-all`}>{String(r.to_email)}</td><td className={td}>{String(r.template)}</td><td className={td}>{String(r.subject)}</td><td className={`${td} text-[12px] whitespace-pre-line text-muted`}>{String(r.body)}</td></tr>
+            <tr key={String(r.id)}><td className={td}>{new Date(String(r.created_at)).toLocaleString("en-GB")}</td><td className={`${td} break-all`}>{String(r.to_email)}</td><td className={td}>{String(r.template)}</td><td className={`${td} text-[12px] ${String(r.status).startsWith("failed") ? "text-[#b42318]" : ""}`}>{String(r.transport)} · {String(r.status)}</td><td className={td}>{String(r.subject)}</td><td className={`${td} text-[12px] whitespace-pre-line text-muted`}>{String(r.body)}</td></tr>
           ))}
         </Table>
       ) : (

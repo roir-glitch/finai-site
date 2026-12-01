@@ -17,7 +17,7 @@ Read `docs/SPEC.md`, `docs/DESIGN.md` and `docs/OPEN-ITEMS.md` at the start of e
 - Do not create scheduled tasks or background jobs on Afik's machine.
 
 ## Stack
-Next.js 15 App Router, TypeScript strict, Tailwind, pnpm, Supabase, Vercel, Authorize.Net, Mailgun, Vitest, Playwright.
+Next.js 15 App Router, TypeScript strict, Tailwind, pnpm, Supabase, Vercel, Authorize.Net, Resend (email; Afik's decision 2026-12-01), Vitest, Playwright.
 
 ## Report format (end of every task)
 1. What was built (plain Hebrew).

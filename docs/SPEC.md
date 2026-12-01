@@ -51,7 +51,7 @@ Checkout:
 One idempotent job (one transaction can never create two orders, invoices or entitlements):
 1. Create or find the customer account.
 2. Grant entitlements for the course, or every course in the bundle.
-3. Generate a PDF invoice for the amount paid and email it through Mailgun (transactional domain). Company name and address as shown on the live site; any other business detail not found on the site → `docs/OPEN-ITEMS.md`.
+3. Generate a PDF invoice for the amount paid and email it through Resend. Company name and address as shown on the live site; any other business detail not found on the site → `docs/OPEN-ITEMS.md`.
 4. Email the customer a sign-in link to their personal area.
 5. Attribute the order to the affiliate if it came from their link.
 
@@ -87,7 +87,7 @@ Payment-links system integration: `POST /api/product-signal`, HMAC-signed with `
 
 ## 8. Email
 
-Two separate Mailgun sending domains, so marketing reputation never affects transactional mail.
+Email goes through Resend (Afik's decision, 2026-12-01). Preferably separate sending subdomains for transactional and marketing mail, so marketing reputation never affects transactional mail (see OPEN-ITEMS #5).
 
 Notifications (transactional):
 
@@ -110,7 +110,7 @@ Marketing:
 - One-click unsubscribe in every marketing email (List-Unsubscribe header). Unsubscribed people never get marketing, still get notifications.
 - Stats per campaign: sent, opened, clicked, unsubscribed, purchases.
 - Affiliates have no access to marketing lists.
-- Marketing provider not finally chosen: build behind a provider adapter; default Mailgun on a separate domain.
+- Marketing provider not finally chosen: build behind a provider adapter; default Resend (Afik's decision, 2026-12-01).
 
 ## 9. Data model (Supabase, RLS on every table, deny by default)
 
@@ -135,7 +135,7 @@ Do NOT copy the testimonials section until the owner confirms they are from real
 | DB / Auth / Storage | Supabase org FINAI, project `finai-site` | EU region (most traffic is from Europe) |
 | Hosting | Vercel, Hobby plan | Testing only; Hobby forbids commercial use → Pro before go-live |
 | Payments | Authorize.Net Accept Hosted | USD, 2D |
-| Email | Mailgun, two domains | |
+| Email | Resend (REST API for site mail, SMTP for Supabase login mail) | |
 | Tests | Vitest + Playwright | |
 
 ## 12. Design

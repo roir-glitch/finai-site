@@ -8,9 +8,9 @@ Things the build needs but that are not decided or not verified. Add to this lis
 | 2 | Course content | Afik | Closed 2026-11-29 – new video courses written by AI agents, reviewed by AI reviewer |
 | 3 | Are the testimonials on the live site from real customers? | Afik | Open – not copied until confirmed |
 | 4 | Migrate existing WooCommerce customers and their access? | Afik | Open – not in first build |
-| 5 | Marketing email provider (default: Mailgun, separate domain) | Afik | Open |
+| 5 | Email provider: Resend (decided 2026-12-01). Still open: one sending subdomain or a separate one for marketing | Afik | Open |
 | 6 | Authorize.Net sandbox keys, then live account | Afik | Open |
-| 7 | Mailgun keys and the two sending domains | Afik | Open |
+| 7 | Resend account, API key, verified sending domain (DNS records added by whoever manages finaisolutions.co) | Afik | Open |
 | 8 | Supabase keys for project `finai-site` | Afik | Open |
 | 9 | Payment-links system signal spec (`docs/PRODUCT-SITE-SIGNAL.md` in that project) | Afik | Open |
 | 10 | Invoice business details beyond name and address shown on the live site | Afik | Open |
@@ -18,7 +18,7 @@ Things the build needs but that are not decided or not verified. Add to this lis
 | 12 | Course cover images: the live site has none (WooCommerce placeholder only). Using the category colour tiles from DESIGN.md until real covers exist. Send covers if wanted. | Afik | Open |
 | 13 | The live product feed has a 4th plan "Starter" at $1.00 (slug `starter-1`) that no page shows. Looks like a test product; not copied. Confirm it can be ignored. | Afik | Open |
 | 14 | Live Home pricing section and live /pricing/ page list different contents (Professional: "8" vs "5 Advanced AI eBooks"; Enterprise: "All 16+" vs "All 8 AI eBooks"). Reproduced as-is (SPEC §1). Say if you want them aligned. | Afik | Open |
-| 15 | Contact form: where should messages go (address, and is Mailgun OK for it)? In milestone 1 the form shows a "not connected yet" note. | Afik | Open |
+| 15 | Contact form: where should messages go (address, and is Resend OK for it)? In milestone 1 the form shows a "not connected yet" note. | Afik | Open |
 | 16 | Product pages: the "Content Breakdown" (5 modules, same lessons/minutes) and "What You'll Master" lists are identical on all 16 live pages, so they look like template text. Copied as-is. Confirm, or send real per-course outlines. | Afik | Open |
 | 17 | Home stats (12+ domains, 50+ projects, 2,400+ pages, 98% success rate) copied from the live site. Confirm they are accurate, especially "98% Success Rate". | Afik | Open |
 | 18 | The live Home "View All" link goes to /products/, which is a 404 there. New site links to /courses/ and redirects /products/ to /courses/. | – | Done (info) |
@@ -28,7 +28,7 @@ Things the build needs but that are not decided or not verified. Add to this lis
 | 22 | Video production service (TTS voice or avatar) and video hosting | Afik | Open – content first |
 | 23 | Make the GitHub repo private (owner: roir-glitch) | Roi | Open – recommended before payments go live |
 | 24 | Invoice PDF | Build | Done 2026-11-30 – /invoices/<number> (owner or staff) |
-| 25 | Real email sending (Mailgun) – notifications are logged only | Afik | Open |
+| 25 | Real email sending – Resend code is ready; sends start once RESEND_API_KEY + EMAIL_FROM are set in Vercel. Supabase login mail needs Resend SMTP in Supabase | Afik | Open |
 | 26 | /api/product-signal (payment-links system) – needs that system's signal spec | Afik | Open |
 | 27 | Run supabase/migrations/0004_marketing.sql (campaigns + unsubscribes) | Afik | Open |
 | 28 | Marketing open/click stats need a real email service with tracking | Afik | Open |
