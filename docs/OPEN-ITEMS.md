@@ -9,9 +9,9 @@ Things the build needs but that are not decided or not verified. Add to this lis
 | 3 | Are the testimonials on the live site from real customers? | Afik | Open – not copied until confirmed |
 | 4 | Migrate existing WooCommerce customers and their access? | Afik | Open – not in first build |
 | 5 | Email provider: Resend (decided 2026-12-01). Still open: one sending subdomain or a separate one for marketing | Afik | Open |
-| 6 | Authorize.Net sandbox keys, then live account | Afik | Open |
-| 7 | Resend account, API key, verified sending domain (DNS records added by whoever manages finaisolutions.co) | Afik | Open |
-| 8 | Supabase keys for project `finai-site` | Afik | Open |
+| 6 | Authorize.Net sandbox keys, then live account | Afik | Sandbox done 2026-12-01 (payment, webhook, reconciliation tested). Live keys: on go-live day |
+| 7 | Resend account, API key, verified sending domain (DNS records added by whoever manages finaisolutions.co) | Afik | Done 2026-12-01 – mail.finaisolutions.co verified |
+| 8 | Supabase keys for project `finai-site` | Afik | Done |
 | 9 | Payment-links system signal spec (`docs/PRODUCT-SITE-SIGNAL.md` in that project) | Afik | Open |
 | 10 | Invoice business details beyond name and address shown on the live site | Afik | Open |
 | 11 | Vercel Pro before go-live (Hobby forbids commercial use) | Afik | Open |
@@ -25,10 +25,10 @@ Things the build needs but that are not decided or not verified. Add to this lis
 | 19 | Colours for 4 categories not in DESIGN.md (AI Creativity, AI Ethics, Data Science, Machine Learning) picked from the same family; contrast checked by a unit test. | Afik | Open – approve or change |
 | 20 | Pricing page: Enterprise plan ($1,000, "All 16+ eBooks") has no matching bundle (B7 = 7 courses for $1,000; B15 = 15 for $1,500). Starter → B3 and Professional → B5 match by price. What should Enterprise sell? | Afik | Open – button shows "not available" until decided |
 | 21 | Pricing page and product pages still describe eBooks (pages). Switch copy to "50 video lessons" when videos are produced. | Afik | Open |
-| 22 | Video production service (TTS voice or avatar) and video hosting | Afik | Open – content first |
+| 22 | Video production service (TTS voice or avatar) and video hosting | Afik | Narration done (Kokoro TTS, 800 MP3); slides player built |
 | 23 | Make the GitHub repo private (owner: roir-glitch) | Roi | Open – recommended before payments go live |
 | 24 | Invoice PDF | Build | Done 2026-11-30 – /invoices/<number> (owner or staff) |
-| 25 | Real email sending – Resend code is ready; sends start once RESEND_API_KEY + EMAIL_FROM are set in Vercel. Supabase login mail needs Resend SMTP in Supabase | Afik | Open |
+| 25 | Real email sending – Resend code is ready; sends start once RESEND_API_KEY + EMAIL_FROM are set in Vercel. Supabase login mail needs Resend SMTP in Supabase | Afik | Done 2026-12-02 – site mail + Supabase login mail via Resend |
 | 26 | /api/product-signal (payment-links system) – needs that system's signal spec | Afik | Open |
 | 27 | Run supabase/migrations/0004_marketing.sql (campaigns + unsubscribes) | Afik | Open |
 | 28 | Marketing open/click stats need a real email service with tracking | Afik | Open |
