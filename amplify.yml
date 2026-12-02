@@ -1,0 +1,21 @@
+version: 1
+frontend:
+  phases:
+    preBuild:
+      commands:
+        - corepack enable
+        - pnpm install --frozen-lockfile
+    build:
+      commands:
+        # Amplify gives console env vars to the build only; the server reads them at runtime
+        # from .env.production, so copy the ones the app uses there (never committed).
+        - env | grep -E '^(NEXT_PUBLIC_SUPABASE_URL|NEXT_PUBLIC_SUPABASE_ANON_KEY|SUPABASE_SERVICE_ROLE_KEY|AUTHORIZENET_API_LOGIN_ID|AUTHORIZENET_TRANSACTION_KEY|AUTHORIZENET_SIGNATURE_KEY|AUTHORIZENET_ENV|RESEND_API_KEY|EMAIL_FROM|EMAIL_REPLY_TO|APP_URL|SITE_PASSWORD|SITE_PUBLIC|ADMIN_ALERT_EMAIL|UNSUBSCRIBE_SECRET)=' >> .env.production || true
+        - pnpm run build
+  artifacts:
+    baseDirectory: .next
+    files:
+      - '**/*'
+  cache:
+    paths:
+      - .next/cache/**/*
+      - node_modules/**/*
