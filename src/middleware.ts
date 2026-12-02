@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { isAuthorized } from "@/lib/basic-auth";
 import { updateSession } from "@/lib/supabase/middleware";
 
-// Password gate for the whole preview site (pages, API and assets).
+// Password gate for the whole preview site (pages, API and assets), until SITE_PUBLIC=1.
 // Only /_next/static and /favicon.ico skip it (see `config.matcher`).
 // In production a missing SITE_PASSWORD blocks everything (fail closed).
 // Locally (`pnpm dev`) the gate is skipped only when SITE_PASSWORD is unset.
@@ -16,6 +16,9 @@ const ROBOTS = "noindex, nofollow";
 export async function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname.replace(/\/+$/, "");
   if (SIGNED_ENDPOINTS.includes(path)) return NextResponse.next();
+
+  // Go-live switch: SITE_PUBLIC=1 opens the site to everyone and lets search engines in.
+  if (process.env.SITE_PUBLIC === "1") return updateSession(request, NextResponse.next({ request }));
 
   const password = process.env.SITE_PASSWORD;
   const isProduction = process.env.NODE_ENV === "production";

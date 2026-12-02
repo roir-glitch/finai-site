@@ -1,31 +1,30 @@
 # Go-live checklist
 
-Status 2026-12-02 (evening). Sandbox payment flow works end to end: payment → webhook and direct
-reconciliation → access → emails (Resend). Narration for all 800 lessons uploaded; video-style player.
-Done today: A1 (copy describes the video courses, approved), A2 (4 bundles, prices editable in Back office).
+Status 2026-12-02 (evening). Afik approved go-live. All code-side items are done:
+copy and pricing (4 bundles, editable prices), contact form → support@, company number on
+invoices, Home stats removed, old-customer import tool, go-live switch (SITE_PUBLIC=1:
+no password, indexed, robots + sitemap). Sandbox payments, webhook, reconciliation,
+emails and lesson player tested.
 
-## A. Decisions and details from Afik (block go-live)
-1. Site copy still sells eBooks; customers get 50-lesson narrated video courses (OPEN-ITEMS #21, #16). Copy, pricing page, product pages and the Terms / Refund policy must describe what is actually delivered.
-2. Pricing: what Enterprise sells (#20); Home vs /pricing/ contents differ (#14).
-3. Testimonials (#3) and Home stats incl. "98% Success Rate" (#17): confirm they are true, or remove.
-4. Existing WordPress customers (#4): when WordPress goes off they lose access unless migrated.
-5. Invoice legal details (#10) and contact-form destination (#15).
+## Afik's steps, in order
 
-## B. Accounts and settings (Afik / Roi)
-6. Vercel Pro (#11) – Hobby forbids commercial use.
-7. Repo private (#23, Roi).
-8. Content in the DB: all 16 courses imported (Back office › Content) and all 800 narrations uploaded (Back office › Narration). Check counts.
-9. 0004_marketing.sql run (#27) – Back office › Marketing opens without error.
+1. WordPress: export the WooCommerce orders CSV (before WordPress is switched off).
+2. Vercel: upgrade to Pro (Hobby forbids commercial use).
+3. Authorize.Net LIVE account: webhook to https://finaisolutions.co/api/authnet/webhook/
+   (authcapture.created, capture.created, refund.created, void.created; Active);
+   API Login ID, a new Transaction Key and a Signature Key. A new Transaction Key stops the
+   WordPress checkout, so this is the cutover moment.
+4. Vercel › finai-site › Environment Variables (Production): the three live AUTHORIZENET_*
+   values, AUTHORIZENET_ENV=production, APP_URL=https://finaisolutions.co, SITE_PUBLIC=1.
+5. Vercel › Domains: add finaisolutions.co, www.finaisolutions.co, pay.finaisolutions.co;
+   then in GoDaddy change only the records Vercel shows (never MX or other mail records).
+6. Supabase › Authentication › URL Configuration: Site URL https://finaisolutions.co,
+   Redirect URLs https://finaisolutions.co/** and https://pay.finaisolutions.co/**.
+7. Vercel: Redeploy.
+8. Back office › Import: upload the CSV from step 1, Preview, then Grant access.
+9. One real purchase, then refund it in Authorize.Net; check the order turns refunded.
+10. Roi: make the GitHub repo private.
 
-## C. Build work (Claude, no input needed)
-10. RLS tests proving each role sees only its own data (CLAUDE.md hard rule) – not written yet.
-11. End-to-end tests (Playwright) for checkout → access → lesson → quiz → invoice.
-12. Copy changes for A1–A3 once decided.
-
-## D. Go-live day (in this order)
-13. Authorize.Net LIVE account: create the same webhook (URL on the real domain, 4 payment events, Active); make sure the Transaction Details API is enabled.
-14. Live API Login ID / Transaction Key / Signature Key into Vercel; AUTHORIZENET_ENV=production. Note: a new Transaction Key in the live account affects the current WordPress checkout – do this at the cutover moment.
-15. Domain: DNS change by whoever manages finaisolutions.co (not Claude). Then APP_URL, Supabase Site URL + redirect URLs, Authorize.Net webhook URL → real domain.
-16. Remove the site password (SITE_PASSWORD) and noindex; robots/sitemap on.
-17. One real low-value purchase and refund to verify live.
-18. Decide whether Authorize.Net's own customer receipt email stays on (customers also get FINAI's emails).
+## After launch (Claude)
+- RLS tests proving each role sees only its own data (CLAUDE.md hard rule) – not written yet.
+- End-to-end tests (Playwright) for checkout → access → lesson → quiz → invoice.

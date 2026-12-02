@@ -3,6 +3,7 @@
 export const company = {
   brand: "FINAI.",
   legalName: "FINAI SOLUTIONS LLC",
+  companyNumber: "41-4504676", // Afik, 2026-12-02 (shown on invoices)
   tagline: "FINAI SOLUTIONS LLC — Empowering individuals and organizations to master artificial intelligence across every domain.",
   addressLine1: "1409 Rock Quarry Rd",
   addressLine2: "Louisa, VA 23093",
@@ -40,7 +41,7 @@ export const homeCopy = {
     primaryCta: "Begin Your Ascension",
     secondaryCta: "Our Mission",
   },
-  // Figures exactly as shown on the live home page.
+  // Figures from the live home page. Not shown: Afik removed them (2026-12-02).
   stats: [
     { value: "12+", label: "AI Domains Covered" },
     { value: "50+", label: "Guided Projects" },

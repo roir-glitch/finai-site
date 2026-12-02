@@ -20,7 +20,7 @@ export interface ApprovedPayment {
 
 export type FulfillResult = "fulfilled" | "already_done" | "unknown_order" | "amount_mismatch";
 
-async function findOrCreateUser(email: string): Promise<string> {
+export async function findOrCreateUser(email: string): Promise<string> {
   const db = createAdminClient();
   const { data: existing } = await db.from("profiles").select("id").ilike("email", email).maybeSingle();
   if (existing) return existing.id;

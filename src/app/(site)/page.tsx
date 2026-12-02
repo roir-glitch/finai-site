@@ -13,7 +13,7 @@ export const revalidate = 60;
 export default async function HomePage() {
   const livePlans = await withLivePrices(plans);
   const featured = featuredCourseSlugs.map((s) => getCourse(s)).filter((c): c is Course => Boolean(c));
-  const { hero, stats, why, library, pricing } = homeCopy;
+  const { hero, why, library, pricing } = homeCopy;
 
   return (
     <>
@@ -30,19 +30,6 @@ export default async function HomePage() {
             {hero.secondaryCta} ›
           </Link>
         </div>
-      </section>
-
-      {/* Stats */}
-      <section aria-label="Highlights" className="mx-auto max-w-[1120px] px-6 pb-28">
-        <dl className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] overflow-hidden rounded-[24px] bg-surface shadow-[var(--shadow-card)]">
-          {stats.map((s) => (
-            // Negative margins hide the outer edges so only inner dividers show at any column count.
-            <div key={s.label} className="-mt-px -ml-px flex flex-col-reverse border-t border-l border-line-2 px-8 py-9">
-              <dt className="mt-1 text-[15px] text-muted">{s.label}</dt>
-              <dd className="text-[48px] font-bold tracking-[-0.03em]">{s.value}</dd>
-            </div>
-          ))}
-        </dl>
       </section>
 
       {/* Why us */}

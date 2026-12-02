@@ -13,11 +13,14 @@ export type Template =
   | "payment_failed"
   | "affiliate_new_transaction"
   | "admin_alert"
-  | "marketing";
+  | "marketing"
+  | "contact";
 
 export interface SendOptions {
   /** Marketing only: adds a List-Unsubscribe header so mail apps show an unsubscribe button. */
   unsubscribeUrl?: string;
+  /** Where replies go (contact form: the visitor's address). */
+  replyTo?: string;
 }
 
 export const emailConfigured = Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
@@ -45,7 +48,8 @@ async function sendWithResend(to: string, subject: string, body: string, opts: S
     text: body,
     html: renderEmailHtml(subject, body),
   };
-  if (process.env.EMAIL_REPLY_TO) payload.reply_to = process.env.EMAIL_REPLY_TO;
+  if (opts.replyTo) payload.reply_to = opts.replyTo;
+  else if (process.env.EMAIL_REPLY_TO) payload.reply_to = process.env.EMAIL_REPLY_TO;
   if (opts.unsubscribeUrl) payload.headers = { "List-Unsubscribe": `<${opts.unsubscribeUrl}>` };
   try {
     const res = await fetch("https://api.resend.com/emails", {

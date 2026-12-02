@@ -6,21 +6,21 @@ Things the build needs but that are not decided or not verified. Add to this lis
 | --- | --- | --- | --- |
 | 1 | Which courses belong to each bundle | Afik | Closed 2026-11-29 – customer picks |
 | 2 | Course content | Afik | Closed 2026-11-29 – new video courses written by AI agents, reviewed by AI reviewer |
-| 3 | Are the testimonials on the live site from real customers? | Afik | Open – not copied until confirmed |
-| 4 | Migrate existing WooCommerce customers and their access? | Afik | Open – not in first build |
+| 3 | Are the testimonials on the live site from real customers? | Afik | Done 2026-12-02: testimonials stay off (Afik) |
+| 4 | Migrate existing WooCommerce customers and their access? | Afik | Tool built 2026-12-02: Back office › Import (WooCommerce orders CSV, preview, grant). Needs the CSV export from Afik before WordPress goes off |
 | 5 | Email provider: Resend (decided 2026-12-01). Still open: one sending subdomain or a separate one for marketing | Afik | Open |
 | 6 | Authorize.Net sandbox keys, then live account | Afik | Sandbox done 2026-12-01 (payment, webhook, reconciliation tested). Live keys: on go-live day |
 | 7 | Resend account, API key, verified sending domain (DNS records added by whoever manages finaisolutions.co) | Afik | Done 2026-12-01 – mail.finaisolutions.co verified |
 | 8 | Supabase keys for project `finai-site` | Afik | Done |
 | 9 | Payment-links system signal spec (`docs/PRODUCT-SITE-SIGNAL.md` in that project) | Afik | Open |
-| 10 | Invoice business details beyond name and address shown on the live site | Afik | Open |
+| 10 | Invoice business details beyond name and address shown on the live site | Afik | Done 2026-12-02: Company No. 41-4504676 + address on invoices |
 | 11 | Vercel Pro before go-live (Hobby forbids commercial use) | Afik | Open |
 | 12 | Course cover images: the live site has none (WooCommerce placeholder only). Using the category colour tiles from DESIGN.md until real covers exist. Send covers if wanted. | Afik | Open |
 | 13 | The live product feed has a 4th plan "Starter" at $1.00 (slug `starter-1`) that no page shows. Looks like a test product; not copied. Confirm it can be ignored. | Afik | Open |
 | 14 | Live Home pricing section and live /pricing/ page list different contents (Professional: "8" vs "5 Advanced AI eBooks"; Enterprise: "All 16+" vs "All 8 AI eBooks"). Reproduced as-is (SPEC §1). Say if you want them aligned. | Afik | Done 2026-12-02: Home and /pricing/ show the same 4 bundles |
-| 15 | Contact form: where should messages go (address, and is Resend OK for it)? In milestone 1 the form shows a "not connected yet" note. | Afik | Open |
+| 15 | Contact form: where should messages go (address, and is Resend OK for it)? In milestone 1 the form shows a "not connected yet" note. | Afik | Done 2026-12-02: contact form sends to support@finaisolutions.co via Resend (Reply-To = visitor) |
 | 16 | Product pages: the "Content Breakdown" (5 modules, same lessons/minutes) and "What You'll Master" lists are identical on all 16 live pages, so they look like template text. Copied as-is. Confirm, or send real per-course outlines. | Afik | Done 2026-12-02: product pages show each course's real outline (course-outlines.ts) |
-| 17 | Home stats (12+ domains, 50+ projects, 2,400+ pages, 98% success rate) copied from the live site. Confirm they are accurate, especially "98% Success Rate". | Afik | Open |
+| 17 | Home stats (12+ domains, 50+ projects, 2,400+ pages, 98% success rate) copied from the live site. Confirm they are accurate, especially "98% Success Rate". | Afik | Done 2026-12-02: stats removed from Home (Afik) |
 | 18 | The live Home "View All" link goes to /products/, which is a 404 there. New site links to /courses/ and redirects /products/ to /courses/. | – | Done (info) |
 | 19 | Colours for 4 categories not in DESIGN.md (AI Creativity, AI Ethics, Data Science, Machine Learning) picked from the same family; contrast checked by a unit test. | Afik | Open – approve or change |
 | 20 | Pricing page: Enterprise plan ($1,000, "All 16+ eBooks") has no matching bundle (B7 = 7 courses for $1,000; B15 = 15 for $1,500). Starter → B3 and Professional → B5 match by price. What should Enterprise sell? | Afik | Done 2026-12-02: Enterprise = 7 courses; 4 bundles by course count |

@@ -7,6 +7,7 @@ const nav = [
   ["/admin/", "Dashboard"],
   ["/admin/orders/", "Orders"],
   ["/admin/customers/", "Customers"],
+  ["/admin/import/", "Import"],
   ["/admin/affiliates/", "Partners"],
   ["/admin/courses/", "Courses"],
   ["/admin/content/", "Content"],

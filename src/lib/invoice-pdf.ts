@@ -31,6 +31,7 @@ export async function renderInvoicePdf(d: InvoiceData): Promise<Uint8Array> {
   text(company.legalName, 50, 10, reg, muted); text(`Date: ${d.date}`, 380, 10, reg, muted); y -= 14;
   text(company.addressLine1, 50, 10, reg, muted); text(`Order: ${d.orderRef}`, 380, 10, reg, muted); y -= 14;
   text(company.addressLine2, 50, 10, reg, muted); text(`Status: ${d.status}`, 380, 10, reg, muted); y -= 14;
+  text(`Company No. ${company.companyNumber}`, 50, 10, reg, muted); y -= 14;
   text(company.email, 50, 10, reg, muted); y -= 40;
 
   text("Billed to", 50, 10, bold, muted); y -= 16;
