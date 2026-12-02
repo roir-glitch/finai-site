@@ -32,3 +32,29 @@ export async function confirmMediaUpload(slug: string, number: number, path: str
   if (number === 1) await audit(me, "media.upload", { type: "course", id: slug }, null, { first: path });
   return { ok: true };
 }
+
+/** Links every narration file that exists in storage to its lesson (after a bulk upload). */
+export async function syncUploadedNarration(): Promise<{ linked?: number; error?: string }> {
+  const me = await requireStaff({ admin: true });
+  const db = createAdminClient();
+  const { data: courses } = await db.from("courses").select("id, slug");
+  let linked = 0;
+  for (const c of courses ?? []) {
+    const { data: files, error } = await db.storage.from("course-files").list(`audio/${c.slug}`, { limit: 200 });
+    if (error) return { error: error.message };
+    for (const f of files ?? []) {
+      const m = /^(\d{2,3})\.mp3$/.exec(f.name);
+      if (!m) continue;
+      const path = `audio/${c.slug}/${f.name}`;
+      const { data } = await db
+        .from("lessons")
+        .update({ video_path: path, updated_at: new Date().toISOString() })
+        .eq("course_id", c.id)
+        .eq("number", Number(m[1]))
+        .select("id");
+      linked += data?.length ?? 0;
+    }
+  }
+  await audit(me, "media.sync", { type: "storage" }, null, { linked });
+  return { linked };
+}
