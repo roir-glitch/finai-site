@@ -352,7 +352,7 @@ insert into public.courses (slug, title, category_id, level, pages, price_cents,
 insert into public.courses (slug, title, category_id, level, pages, price_cents, regular_price_cents, sale_label, description, sort) select 'robotics-ai-integration', 'Robotics & AI Integration', id, 'Advanced', 270, 2699, 3899, 'Sale 32%', 'Connect artificial intelligence with physical systems — from autonomous vehicles to smart manufacturing.', 14 from public.categories where slug = 'automation' on conflict (slug) do nothing;
 insert into public.courses (slug, title, category_id, level, pages, price_cents, regular_price_cents, sale_label, description, sort) select 'the-ethics-of-artificial-intelligence', 'The Ethics of Artificial Intelligence', id, 'Beginner', 160, 1199, 1699, 'Sale 29%', 'Navigate the complex moral landscape of AI development, bias, privacy, and responsible innovation.', 15 from public.categories where slug = 'ai-ethics' on conflict (slug) do nothing;
 
-insert into public.bundles (code, name, course_count, price_cents) values ('B3', 'Bundle – 3 courses', 3, 25000) on conflict (code) do nothing;
-insert into public.bundles (code, name, course_count, price_cents) values ('B5', 'Bundle – 5 courses', 5, 40000) on conflict (code) do nothing;
-insert into public.bundles (code, name, course_count, price_cents) values ('B7', 'Bundle – 7 courses', 7, 100000) on conflict (code) do nothing;
-insert into public.bundles (code, name, course_count, price_cents) values ('B15', 'Bundle – 15 courses', 15, 150000) on conflict (code) do nothing;
+insert into public.bundles (code, name, course_count, price_cents) values ('B3', 'Starter – 3 courses', 3, 25000) on conflict (code) do nothing;
+insert into public.bundles (code, name, course_count, price_cents) values ('B5', 'Professional – 5 courses', 5, 40000) on conflict (code) do nothing;
+insert into public.bundles (code, name, course_count, price_cents) values ('B7', 'Enterprise – 7 courses', 7, 100000) on conflict (code) do nothing;
+insert into public.bundles (code, name, course_count, price_cents) values ('B15', 'Ultimate – 15 courses', 15, 150000) on conflict (code) do nothing;

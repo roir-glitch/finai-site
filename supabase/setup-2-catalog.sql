@@ -25,7 +25,7 @@ insert into public.courses (slug, title, category_id, level, pages, price_cents,
 insert into public.courses (slug, title, category_id, level, pages, price_cents, regular_price_cents, sale_label, description, sort) select $q$robotics-ai-integration$q$, $q$Robotics & AI Integration$q$, id, $q$Advanced$q$, 270, 2699, 3899, $q$Sale 32%$q$, $q$Connect artificial intelligence with physical systems — from autonomous vehicles to smart manufacturing.$q$, 14 from public.categories where slug = $q$automation$q$ on conflict (slug) do nothing;
 insert into public.courses (slug, title, category_id, level, pages, price_cents, regular_price_cents, sale_label, description, sort) select $q$the-ethics-of-artificial-intelligence$q$, $q$The Ethics of Artificial Intelligence$q$, id, $q$Beginner$q$, 160, 1199, 1699, $q$Sale 29%$q$, $q$Navigate the complex moral landscape of AI development, bias, privacy, and responsible innovation.$q$, 15 from public.categories where slug = $q$ai-ethics$q$ on conflict (slug) do nothing;
 
-insert into public.bundles (code, name, course_count, price_cents) values ($q$B3$q$, $q$Bundle – 3 courses$q$, 3, 25000) on conflict (code) do nothing;
-insert into public.bundles (code, name, course_count, price_cents) values ($q$B5$q$, $q$Bundle – 5 courses$q$, 5, 40000) on conflict (code) do nothing;
-insert into public.bundles (code, name, course_count, price_cents) values ($q$B7$q$, $q$Bundle – 7 courses$q$, 7, 100000) on conflict (code) do nothing;
-insert into public.bundles (code, name, course_count, price_cents) values ($q$B15$q$, $q$Bundle – 15 courses$q$, 15, 150000) on conflict (code) do nothing;
+insert into public.bundles (code, name, course_count, price_cents) values ($q$B3$q$, $q$Starter – 3 courses$q$, 3, 25000) on conflict (code) do nothing;
+insert into public.bundles (code, name, course_count, price_cents) values ($q$B5$q$, $q$Professional – 5 courses$q$, 5, 40000) on conflict (code) do nothing;
+insert into public.bundles (code, name, course_count, price_cents) values ($q$B7$q$, $q$Enterprise – 7 courses$q$, 7, 100000) on conflict (code) do nothing;
+insert into public.bundles (code, name, course_count, price_cents) values ($q$B15$q$, $q$Ultimate – 15 courses$q$, 15, 150000) on conflict (code) do nothing;

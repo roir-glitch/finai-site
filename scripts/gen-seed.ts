@@ -26,10 +26,10 @@ courses.forEach((c, i) => {
 });
 lines.push("");
 const bundles = [
-  ["B3", "Bundle – 3 courses", 3, 25000],
-  ["B5", "Bundle – 5 courses", 5, 40000],
-  ["B7", "Bundle – 7 courses", 7, 100000],
-  ["B15", "Bundle – 15 courses", 15, 150000],
+  ["B3", "Starter – 3 courses", 3, 25000],
+  ["B5", "Professional – 5 courses", 5, 40000],
+  ["B7", "Enterprise – 7 courses", 7, 100000],
+  ["B15", "Ultimate – 15 courses", 15, 150000],
 ] as const;
 for (const [code, name, count, cents] of bundles) {
   lines.push(
