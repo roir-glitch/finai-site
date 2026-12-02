@@ -42,18 +42,20 @@ export async function syncUploadedNarration(): Promise<{ linked?: number; error?
   for (const c of courses ?? []) {
     const { data: files, error } = await db.storage.from("course-files").list(`audio/${c.slug}`, { limit: 200 });
     if (error) return { error: error.message };
-    for (const f of files ?? []) {
-      const m = /^(\d{2,3})\.mp3$/.exec(f.name);
-      if (!m) continue;
-      const path = `audio/${c.slug}/${f.name}`;
-      const { data } = await db
-        .from("lessons")
-        .update({ video_path: path, updated_at: new Date().toISOString() })
-        .eq("course_id", c.id)
-        .eq("number", Number(m[1]))
-        .select("id");
-      linked += data?.length ?? 0;
-    }
+    const { data: current } = await db.from("lessons").select("number, video_path").eq("course_id", c.id);
+    const have = new Map((current ?? []).map((l) => [l.number as number, l.video_path as string | null]));
+    const todo = (files ?? [])
+      .map((f) => ({ m: /^(\d{2,3})\.mp3$/.exec(f.name), name: f.name }))
+      .filter((x): x is { m: RegExpExecArray; name: string } => Boolean(x.m))
+      .map((x) => ({ n: Number(x.m[1]), path: `audio/${c.slug}/${x.name}` }))
+      .filter((x) => have.has(x.n) && have.get(x.n) !== x.path);
+    // In parallel per course: sequential updates for 800 lessons exceed the function time limit.
+    const results = await Promise.all(
+      todo.map((x) =>
+        db.from("lessons").update({ video_path: x.path, updated_at: new Date().toISOString() }).eq("course_id", c.id).eq("number", x.n).select("id"),
+      ),
+    );
+    linked += results.reduce((s, r) => s + (r.data?.length ?? 0), 0);
   }
   await db.storage.from("course-files").remove(["staging/upload-links.json"]);
   await audit(me, "media.sync", { type: "storage" }, null, { linked });
