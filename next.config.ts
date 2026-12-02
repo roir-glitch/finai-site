@@ -6,14 +6,12 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // Course content packages are uploaded in the back office (~5 MB for all 16 courses).
   experimental: { serverActions: { bodySizeLimit: "12mb" } },
+  // Self-hosted on Afik's AWS server (Docker): a small standalone server bundle.
+  output: "standalone",
   async headers() {
-    return [
-      {
-        // Not live yet: keep every response out of search engines.
-        source: "/:path*",
-        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
-      },
-    ];
+    // Until go-live (SITE_PUBLIC=1 at build time) keep every response out of search engines.
+    if (process.env.SITE_PUBLIC === "1") return [];
+    return [{ source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] }];
   },
   async redirects() {
     // Old WooCommerce / WordPress paths. 301 as required by docs/SPEC.md §10.

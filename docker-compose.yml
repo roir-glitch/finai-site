@@ -1,0 +1,9 @@
+# Runs the site on the server at 127.0.0.1:3010; nginx (or another proxy) serves it on 443.
+services:
+  finai-site:
+    build: .
+    image: finai-site:latest
+    env_file: .env.production
+    ports:
+      - "127.0.0.1:3010:3000"
+    restart: unless-stopped

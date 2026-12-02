@@ -1,0 +1,22 @@
+# On every push to main: SSH to the AWS server and run deploy/deploy.sh there.
+# Repository secrets (set in GitHub › Settings › Secrets and variables › Actions):
+#   DEPLOY_HOST  server address · DEPLOY_USER  SSH user · DEPLOY_SSH_KEY  private key
+#   DEPLOY_PATH  folder of the repo on the server (e.g. /opt/finai-site)
+name: Deploy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency: deploy
+jobs:
+  deploy:
+    if: ${{ vars.DEPLOY_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy over SSH
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          script: cd "${{ secrets.DEPLOY_PATH }}" && ./deploy/deploy.sh
