@@ -43,6 +43,7 @@ export default async function PricingPage() {
               features={pricingPageFeatures[p.slug] ?? []}
               href={`/checkout/?plan=${p.slug}`}
               popularLabel={copy.popularLabel}
+              discountLabel={copy.discountLabel}
               paymentNote={copy.paymentNote}
             />
           ))}

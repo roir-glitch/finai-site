@@ -20,7 +20,7 @@ export function PlanCard({
   paymentNote?: string;
 }) {
   const dark = plan.featured;
-  const showTier = Boolean(discountLabel);
+  const showTier = Boolean(discountLabel) && Boolean(plan.tier);
   const mutedClass = dark ? "text-muted-on-dark" : "text-muted";
   return (
     <div
@@ -47,7 +47,7 @@ export function PlanCard({
             {formatUsd(plan.regularPriceCents)}
           </s>
         )}
-        {discountLabel && (
+        {discountLabel && plan.regularPriceCents > plan.priceCents && (
           <span
             className={`rounded-full px-2.5 py-1 text-[12px] font-semibold ${dark ? "bg-white/10 text-surface-2" : "bg-white text-ink"}`}
           >

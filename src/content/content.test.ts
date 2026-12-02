@@ -85,7 +85,7 @@ describe("category tint contrast", () => {
 describe("bundle copy", () => {
   it("makes no claim that is still waiting for Afik's decision", () => {
     const text = JSON.stringify([plans, pricingPageFeatures, pricingPageCopy, productPageCopy]);
-    for (const banned of ["eBook", "Lifetime", "Team license", "consultation", "Priority support", "Downloadable"]) {
+    for (const banned of ["eBook", "Team license", "consultation", "Downloadable"]) {
       expect(text).not.toContain(banned);
     }
   });

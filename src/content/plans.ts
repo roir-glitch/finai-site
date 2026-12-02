@@ -5,37 +5,37 @@ import type { Plan } from "./types";
 export const plans: readonly Plan[] = [
   {
     slug: "starter",
-    tier: "3 courses",
+    tier: "Foundation",
     name: "Starter",
     description: "Choose any 3 of our 16 courses.",
     priceCents: 25000,
-    regularPriceCents: 25000,
+    regularPriceCents: 30000,
     featured: false,
     cta: "Choose 3 courses",
   },
   {
     slug: "professional",
-    tier: "5 courses",
+    tier: "Mastery",
     name: "Professional",
     description: "Choose any 5 of our 16 courses.",
     priceCents: 40000,
-    regularPriceCents: 40000,
+    regularPriceCents: 48000,
     featured: true,
     cta: "Choose 5 courses",
   },
   {
     slug: "enterprise",
-    tier: "7 courses",
+    tier: "Ascension",
     name: "Enterprise",
     description: "Choose any 7 of our 16 courses.",
     priceCents: 100000,
-    regularPriceCents: 100000,
+    regularPriceCents: 120000,
     featured: false,
     cta: "Choose 7 courses",
   },
   {
     slug: "ultimate",
-    tier: "15 courses",
+    tier: "",
     name: "Ultimate",
     description: "Choose 15 of our 16 courses.",
     priceCents: 150000,
@@ -45,10 +45,9 @@ export const plans: readonly Plan[] = [
   },
 ];
 
-// Bundle features (Afik approved the new wording, 2026-12-02). Only what the product
-// delivers; claims still to be confirmed (refund period, support levels, team licence,
-// consultation, access period) stay out until decided: docs/OPEN-ITEMS.md. The 180-day
-// refund guarantee stays as on the live site (Afik, 2026-12-02).
+// Bundle features (Afik approved the new wording, 2026-12-02). Kept as on the live site:
+// "was" prices and -20% label, support levels, 180-day guarantee. No consultation.
+// Team licence: not offered until Afik decides (docs/OPEN-ITEMS.md).
 const shared = [
   "A 4-question quiz after every lesson",
   "Read-along text and key points for each lesson",
@@ -56,21 +55,23 @@ const shared = [
 ];
 const guarantee = "180-day refund guarantee";
 export const pricingPageFeatures: Record<string, readonly string[]> = {
-  starter: ["Choose any 3 of our 16 courses", "150 narrated lessons, about 9 hours", ...shared, guarantee],
-  professional: ["Choose any 5 of our 16 courses", "250 narrated lessons, about 15 hours", "Everything in Starter", guarantee],
-  enterprise: ["Choose any 7 of our 16 courses", "350 narrated lessons, about 21 hours", "Everything in Starter", guarantee],
+  starter: ["Choose any 3 of our 16 courses", "150 narrated lessons, about 9 hours", ...shared, "Email support", guarantee],
+  professional: ["Choose any 5 of our 16 courses", "250 narrated lessons, about 15 hours", "Everything in Starter", "Priority support", guarantee],
+  enterprise: ["Choose any 7 of our 16 courses", "350 narrated lessons, about 21 hours", "Everything in Starter", "Dedicated support channel", guarantee],
   ultimate: ["Choose 15 of our 16 courses", "750 narrated lessons, about 45 hours", "Everything in Starter", guarantee],
 };
-/** Home page pricing section shows the same bundles and features. */
-export const homePlanFeatures = pricingPageFeatures;
+/** Home page pricing section: same bundles; support wording as on the live Home page. */
+export const homePlanFeatures: Record<string, readonly string[]> = Object.fromEntries(
+  Object.entries(pricingPageFeatures).map(([k, v]) => [k, v.map((f) => (f === "Dedicated support channel" ? "Dedicated support" : f))]),
+);
 
 export const pricingPageCopy = {
   eyebrow: "Pricing",
   title: "Learn AI one short lesson at a time.",
   lead: "Choose a bundle, then pick the courses you want in it. Every course has 50 narrated video lessons of about 4 minutes, with a short quiz after each one. The more courses you choose, the less you pay per course.",
-  discountLabel: "",
+  discountLabel: "-20% OFF",
   paymentNote: "One-time payment",
-  popularLabel: "Best value",
+  popularLabel: "Most Popular",
   guaranteeTitle: "180-Day Money-Back Guarantee",
   guaranteeText:
     "We stand behind every word. If our content doesn't transform your understanding of AI within 180 days, simply email us at support@finaisolutions.co for a 100% refund. No questions asked.",

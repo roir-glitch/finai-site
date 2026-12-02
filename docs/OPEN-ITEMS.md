@@ -32,4 +32,4 @@ Things the build needs but that are not decided or not verified. Add to this lis
 | 26 | /api/product-signal (payment-links system) – needs that system's signal spec | Afik | Open |
 | 27 | Run supabase/migrations/0004_marketing.sql (campaigns + unsubscribes) | Afik | Open |
 | 28 | Marketing open/click stats need a real email service with tracking | Afik | Open |
-| 29 | Refund period decided 2026-12-02: 180 days, as on the live site (restored everywhere). Still kept off the site until decided: support levels, team licence, consultation, future updates, access period, "was" prices. Terms: "eBooks" changed to "courses" (product noun only); legal wording otherwise unchanged | Afik | Open |
+| 29 | Decided 2026-12-02 (Afik): "was" prices and -20% label as on the live site; support levels exactly as live (Email / Priority / Dedicated); 180-day guarantee; lifetime access; no consultation; nothing added beyond what was asked. Open: team licence ("up to 10 seats") — needs Afik's decision | Afik | Open |

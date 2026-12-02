@@ -207,6 +207,7 @@ export const productPageCopy = {
   outcomesHeading: "What you'll learn",
   includesHeading: "What's included",
   includes: [
+    "Lifetime access to all content",
     "50 narrated video lessons, about 4 minutes each (around 3 hours in total)",
     "7–8 modules that build step by step, from the basics to applying what you learn",
     "A 4-question quiz at the end of every lesson, with instant feedback",
