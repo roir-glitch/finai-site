@@ -52,6 +52,8 @@ export async function updateBundle(_: AdminState, f: FormData): Promise<AdminSta
   await db.from("bundles").update(after).eq("id", id);
   await audit(me, "bundle.update", { type: "bundle", id }, before, after);
   revalidatePath("/admin/bundles/");
+  revalidatePath("/pricing/");
+  revalidatePath("/");
   return { ok: true, message: "Saved." };
 }
 

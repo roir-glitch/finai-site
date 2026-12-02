@@ -41,10 +41,12 @@ export function PlanCard({
           <span className="sr-only">Price </span>
           {formatUsd(plan.priceCents)}
         </span>
-        <s className={`text-[17px] ${mutedClass}`}>
-          <span className="sr-only">Was </span>
-          {formatUsd(plan.regularPriceCents)}
-        </s>
+        {plan.regularPriceCents > plan.priceCents && (
+          <s className={`text-[17px] ${mutedClass}`}>
+            <span className="sr-only">Was </span>
+            {formatUsd(plan.regularPriceCents)}
+          </s>
+        )}
         {discountLabel && (
           <span
             className={`rounded-full px-2.5 py-1 text-[12px] font-semibold ${dark ? "bg-white/10 text-surface-2" : "bg-white text-ink"}`}

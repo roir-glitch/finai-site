@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { CheckoutForm } from "@/components/checkout/CheckoutForm";
 import { Icon } from "@/components/Icon";
 import { getCourse } from "@/content/courses";
+import { PLAN_TO_BUNDLE } from "@/content/plans";
 import { getBundle, pickableCourses } from "@/lib/catalog-db";
 import { authnetConfigured, serviceRoleConfigured } from "@/lib/env";
 import { formatUsd } from "@/lib/format";
@@ -16,7 +17,6 @@ const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v
 
 // Pricing-page plans → bundle the customer picks courses for (Afik, 2026-12-02:
 // bundles by course count, Enterprise = 7 courses; courses are sold only in bundles).
-const PLAN_TO_BUNDLE: Record<string, string | null> = { starter: "B3", professional: "B5", enterprise: "B7" };
 
 export default async function CheckoutPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;

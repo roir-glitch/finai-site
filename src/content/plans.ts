@@ -81,3 +81,7 @@ export const pricingPageCopy = {
 export function getPlan(slug: string): Plan | undefined {
   return plans.find((p) => p.slug === slug);
 }
+
+/** Pricing-page plan → the bundle it sells (Afik, 2026-12-02). The price shown comes from
+ *  that bundle in the database, so it is edited in Back office › Bundles. */
+export const PLAN_TO_BUNDLE: Record<string, string> = { starter: "B3", professional: "B5", enterprise: "B7" };

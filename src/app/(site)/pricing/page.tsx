@@ -3,8 +3,10 @@ import { Icon } from "@/components/Icon";
 import { PlanCard } from "@/components/PlanCard";
 import { plans, pricingPageCopy as copy, pricingPageFeatures } from "@/content/plans";
 import { company } from "@/content/site";
+import { withLivePrices } from "@/lib/catalog-db";
 
 export const metadata: Metadata = { title: "Pricing" };
+export const revalidate = 60;
 
 function withEmailLink(text: string) {
   const [before, after] = text.split(company.email);
@@ -18,7 +20,8 @@ function withEmailLink(text: string) {
   );
 }
 
-export default function PricingPage() {
+export default async function PricingPage() {
+  const livePlans = await withLivePrices(plans);
   return (
     <>
       <section className="mx-auto max-w-[980px] px-6 pt-20 text-center">
@@ -29,7 +32,7 @@ export default function PricingPage() {
 
       <section aria-label="Plans" className="mx-auto max-w-[1120px] px-6 pt-14">
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(300px,100%),1fr))] items-stretch gap-5">
-          {plans.map((p) => (
+          {livePlans.map((p) => (
             <PlanCard
               key={p.slug}
               plan={p}

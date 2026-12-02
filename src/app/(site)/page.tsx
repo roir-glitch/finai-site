@@ -4,10 +4,14 @@ import { Icon, type IconName } from "@/components/Icon";
 import { PlanCard } from "@/components/PlanCard";
 import { featuredCourseSlugs, getCourse } from "@/content/courses";
 import { homePlanFeatures, plans } from "@/content/plans";
+import { withLivePrices } from "@/lib/catalog-db";
 import { homeCopy } from "@/content/site";
 import type { Course } from "@/content/types";
 
-export default function HomePage() {
+export const revalidate = 60;
+
+export default async function HomePage() {
+  const livePlans = await withLivePrices(plans);
   const featured = featuredCourseSlugs.map((s) => getCourse(s)).filter((c): c is Course => Boolean(c));
   const { hero, stats, why, library, pricing } = homeCopy;
 
@@ -92,7 +96,7 @@ export default function HomePage() {
             <p className="mt-4 text-[19px] text-muted">{pricing.lead}</p>
           </div>
           <div className="mt-14 grid grid-cols-[repeat(auto-fit,minmax(min(300px,100%),1fr))] items-stretch gap-5">
-            {plans.map((p) => (
+            {livePlans.map((p) => (
               // Live Home pricing buttons link to /pricing/.
               <PlanCard key={p.slug} plan={p} features={homePlanFeatures[p.slug] ?? []} href="/pricing/" />
             ))}
