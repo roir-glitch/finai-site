@@ -17,13 +17,13 @@ Things the build needs but that are not decided or not verified. Add to this lis
 | 11 | Vercel Pro before go-live (Hobby forbids commercial use) | Afik | Open |
 | 12 | Course cover images: the live site has none (WooCommerce placeholder only). Using the category colour tiles from DESIGN.md until real covers exist. Send covers if wanted. | Afik | Open |
 | 13 | The live product feed has a 4th plan "Starter" at $1.00 (slug `starter-1`) that no page shows. Looks like a test product; not copied. Confirm it can be ignored. | Afik | Open |
-| 14 | Live Home pricing section and live /pricing/ page list different contents (Professional: "8" vs "5 Advanced AI eBooks"; Enterprise: "All 16+" vs "All 8 AI eBooks"). Reproduced as-is (SPEC §1). Say if you want them aligned. | Afik | Open |
+| 14 | Live Home pricing section and live /pricing/ page list different contents (Professional: "8" vs "5 Advanced AI eBooks"; Enterprise: "All 16+" vs "All 8 AI eBooks"). Reproduced as-is (SPEC §1). Say if you want them aligned. | Afik | Done 2026-12-02: Home and /pricing/ show the same 4 bundles |
 | 15 | Contact form: where should messages go (address, and is Resend OK for it)? In milestone 1 the form shows a "not connected yet" note. | Afik | Open |
 | 16 | Product pages: the "Content Breakdown" (5 modules, same lessons/minutes) and "What You'll Master" lists are identical on all 16 live pages, so they look like template text. Copied as-is. Confirm, or send real per-course outlines. | Afik | Done 2026-12-02: product pages show each course's real outline (course-outlines.ts) |
 | 17 | Home stats (12+ domains, 50+ projects, 2,400+ pages, 98% success rate) copied from the live site. Confirm they are accurate, especially "98% Success Rate". | Afik | Open |
 | 18 | The live Home "View All" link goes to /products/, which is a 404 there. New site links to /courses/ and redirects /products/ to /courses/. | – | Done (info) |
 | 19 | Colours for 4 categories not in DESIGN.md (AI Creativity, AI Ethics, Data Science, Machine Learning) picked from the same family; contrast checked by a unit test. | Afik | Open – approve or change |
-| 20 | Pricing page: Enterprise plan ($1,000, "All 16+ eBooks") has no matching bundle (B7 = 7 courses for $1,000; B15 = 15 for $1,500). Starter → B3 and Professional → B5 match by price. What should Enterprise sell? | Afik | Decided 2026-12-02: 4 bundles by course count (3/5/7/15); Enterprise = 7 courses ($1,000); courses sold only in bundles. Pricing page still shows 3 plans until the new copy is approved |
+| 20 | Pricing page: Enterprise plan ($1,000, "All 16+ eBooks") has no matching bundle (B7 = 7 courses for $1,000; B15 = 15 for $1,500). Starter → B3 and Professional → B5 match by price. What should Enterprise sell? | Afik | Done 2026-12-02: Enterprise = 7 courses; 4 bundles by course count |
 | 21 | Pricing page and product pages still describe eBooks (pages). Switch copy to "50 video lessons" when videos are produced. | Afik | Done 2026-12-02: pricing, product pages, cards and Home describe the narrated video courses (approved wording) |
 | 22 | Video production service (TTS voice or avatar) and video hosting | Afik | Narration done (Kokoro TTS, 800 MP3); slides player built |
 | 23 | Make the GitHub repo private (owner: roir-glitch) | Roi | Open – recommended before payments go live |
@@ -32,4 +32,4 @@ Things the build needs but that are not decided or not verified. Add to this lis
 | 26 | /api/product-signal (payment-links system) – needs that system's signal spec | Afik | Open |
 | 27 | Run supabase/migrations/0004_marketing.sql (campaigns + unsubscribes) | Afik | Open |
 | 28 | Marketing open/click stats need a real email service with tracking | Afik | Open |
-| 29 | Decided 2026-12-02 (Afik): "was" prices and -20% label as on the live site; support levels exactly as live (Email / Priority / Dedicated); 180-day guarantee; lifetime access; no consultation; nothing added beyond what was asked. Open: team licence ("up to 10 seats") — needs Afik's decision | Afik | Open |
+| 29 | Decided 2026-12-02 (Afik): "was" prices and -20% label as on the live site; support levels exactly as live (Email / Priority / Dedicated); 180-day guarantee; lifetime access; no consultation; nothing added beyond what was asked. Team licence: removed (Afik, 2026-12-02) | Afik | Done |

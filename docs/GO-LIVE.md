@@ -1,7 +1,8 @@
 # Go-live checklist
 
-Status 2026-12-02. Sandbox payment flow works end to end: payment → webhook and direct
-reconciliation → access → emails (Resend).
+Status 2026-12-02 (evening). Sandbox payment flow works end to end: payment → webhook and direct
+reconciliation → access → emails (Resend). Narration for all 800 lessons uploaded; video-style player.
+Done today: A1 (copy describes the video courses, approved), A2 (4 bundles, prices editable in Back office).
 
 ## A. Decisions and details from Afik (block go-live)
 1. Site copy still sells eBooks; customers get 50-lesson narrated video courses (OPEN-ITEMS #21, #16). Copy, pricing page, product pages and the Terms / Refund policy must describe what is actually delivered.
