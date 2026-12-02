@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { categories } from "./categories";
-import { courses, featuredCourseSlugs, getCourse, relatedCourses } from "./courses";
-import { homePlanFeatures, plans, pricingPageFeatures } from "./plans";
+import { courseOutlines } from "./course-outlines";
+import { courses, featuredCourseSlugs, getCourse, productPageCopy, relatedCourses } from "./courses";
+import { homePlanFeatures, plans, pricingPageCopy, pricingPageFeatures } from "./plans";
 import { LEVELS } from "./types";
 import { blend, contrastRatio, hexToRgb } from "@/lib/contrast";
 import { formatUsd } from "@/lib/format";
@@ -46,11 +47,12 @@ describe("course content", () => {
 });
 
 describe("plans", () => {
-  it("are Starter $250 / Professional $400 / Enterprise $1,000 (docs/SPEC.md §2)", () => {
+  it("are the 4 bundles by course count (Afik, 2026-12-02)", () => {
     expect(plans.map((p) => [p.name, formatUsd(p.priceCents)])).toEqual([
       ["Starter", "$250"],
       ["Professional", "$400"],
       ["Enterprise", "$1,000"],
+      ["Ultimate", "$1,500"],
     ]);
     expect(plans.filter((p) => p.featured).map((p) => p.slug)).toEqual(["professional"]);
   });
@@ -77,5 +79,17 @@ describe("category tint contrast", () => {
       expect(contrastRatio(hexToRgb(c.ink), chip), c.name).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(hexToRgb(c.ink), hexToRgb(c.tint)), c.name).toBeGreaterThanOrEqual(4.5);
     }
+  });
+});
+
+describe("bundle copy", () => {
+  it("makes no claim that is still waiting for Afik's decision", () => {
+    const text = JSON.stringify([plans, pricingPageFeatures, pricingPageCopy, productPageCopy]);
+    for (const banned of ["eBook", "180-day", "Lifetime", "Team license", "consultation", "Priority support", "Downloadable"]) {
+      expect(text).not.toContain(banned);
+    }
+  });
+  it("has an outline for every course", () => {
+    for (const c of courses) expect(courseOutlines[c.slug]?.modules.length).toBeGreaterThan(5);
   });
 });

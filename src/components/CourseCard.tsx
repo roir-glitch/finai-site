@@ -21,7 +21,7 @@ export function CourseCard({ course, headingLevel = 3 }: { course: Course; headi
       <div className="p-6">
         <Heading className="text-[21px] leading-[1.25] font-semibold tracking-[-0.01em]">{course.title}</Heading>
         <p className="mt-2 text-[14px] text-muted">
-          {course.level} · {course.pages} pages
+          {course.level} · 50 narrated lessons
         </p>
         <div className="mt-5 flex items-baseline gap-2.5">
           <span className="text-[15px] text-muted">Available in bundles</span>

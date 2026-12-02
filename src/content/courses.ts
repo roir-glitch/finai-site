@@ -196,37 +196,29 @@ export const featuredCourseSlugs: readonly string[] = [
 ];
 
 /**
- * Copy shared by every live product page (identical on all 16).
+ * Copy shared by every product page (Afik approved the new wording, 2026-12-02).
+ * Per-course text (summary, outcomes, modules) is in course-outlines.ts.
  */
 export const productPageCopy = {
   backLink: "Back to Library",
   format: "Self-paced",
-  masterHeading: "What You'll Master",
-  master: [
-    "Core concepts and foundational principles",
-    "Practical applications and real-world use cases",
-    "Step-by-step implementation guides",
-    "Industry best practices and methodologies",
-    "Common pitfalls and how to avoid them",
-  ],
-  cta: "Get Instant Access",
+  details: ["50 narrated lessons", "About 3 hours"],
+  aboutHeading: "About this course",
+  outcomesHeading: "What you'll learn",
+  includesHeading: "What's included",
   includes: [
-    "Lifetime access to all content",
-    "Downloadable resources and templates",
-    "Self-paced learning structure",
-    "Mobile-friendly format",
-    "180-day money-back guarantee",
+    "50 narrated video lessons, about 4 minutes each (around 3 hours in total)",
+    "7–8 modules that build step by step, from the basics to applying what you learn",
+    "A 4-question quiz at the end of every lesson, with instant feedback",
+    "Key points and the full lesson text to read along or review later",
+    "Progress tracking: the player remembers where you stopped",
+    "Learn at your own pace, on desktop or phone",
+    "Instant access after payment, with your invoice sent by email",
   ],
-  guaranteeTitle: "180-Day Guarantee",
-  guaranteeText: "Not satisfied? Get a full refund, no questions asked.",
-  breakdownHeading: "Content Breakdown",
-  breakdown: [
-    { title: "Introduction & Setup", lessons: 5, minutes: 45 },
-    { title: "Core Concepts", lessons: 8, minutes: 90 },
-    { title: "Practical Applications", lessons: 12, minutes: 120 },
-    { title: "Advanced Techniques", lessons: 10, minutes: 100 },
-    { title: "Real-World Projects", lessons: 6, minutes: 80 },
-  ],
+  howHeading: "How the lessons work",
+  howText:
+    "Each lesson is a short narrated slide video. The slides follow the narration point by point, and you can pause, change speed or jump between slides. When the lesson ends, a quick quiz checks what you understood before you move on.",
+  modulesHeading: "Modules",
   relatedHeading: "Related Learning Paths",
 } as const;
 

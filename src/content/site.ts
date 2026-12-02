@@ -60,12 +60,12 @@ export const homeCopy = {
       {
         icon: "bolt",
         title: "Instantly Applicable",
-        text: "Every eBook is built around real-world use cases you can implement the same day you read them.",
+        text: "Every course is built around real-world use cases you can apply as soon as you finish a lesson.",
       },
       {
         icon: "shield",
-        title: "180-Day Guarantee",
-        text: "Full refund within 180 days. We believe in our content so deeply, the risk is entirely on us.",
+        title: "Check What You Learned",
+        text: "A short quiz after every lesson shows you what you understood before you move on.",
       },
       {
         icon: "people",
