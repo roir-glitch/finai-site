@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { CheckoutForm } from "@/components/checkout/CheckoutForm";
 import { Icon } from "@/components/Icon";
 import { getCourse } from "@/content/courses";
@@ -13,13 +14,15 @@ export const dynamic = "force-dynamic";
 type Search = { course?: string | string[]; plan?: string | string[]; bundle?: string | string[] };
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
-// Pricing-page plans → bundle the customer picks courses for (matched by price).
-// Enterprise ($1,000, "All 16+") has no matching bundle yet: docs/OPEN-ITEMS.md.
-const PLAN_TO_BUNDLE: Record<string, string | null> = { starter: "B3", professional: "B5", enterprise: null };
+// Pricing-page plans → bundle the customer picks courses for (Afik, 2026-12-02:
+// bundles by course count, Enterprise = 7 courses; courses are sold only in bundles).
+const PLAN_TO_BUNDLE: Record<string, string | null> = { starter: "B3", professional: "B5", enterprise: "B7" };
 
 export default async function CheckoutPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
-  const course = getCourse(first(sp.course) ?? "");
+  // Single courses are not sold on their own any more: send old links to the bundles.
+  if (first(sp.course)) redirect("/pricing/");
+  const course = getCourse("");
   const plan = first(sp.plan);
   const bundleCode = first(sp.bundle) ?? (plan ? PLAN_TO_BUNDLE[plan] ?? undefined : undefined);
   const ready = serviceRoleConfigured && authnetConfigured;

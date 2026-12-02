@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { getCategory } from "@/content/categories";
 import type { Course } from "@/content/types";
-import { formatUsd } from "@/lib/format";
 
 export function CourseCard({ course, headingLevel = 3 }: { course: Course; headingLevel?: 2 | 3 }) {
   const cat = getCategory(course.category);
@@ -25,16 +24,9 @@ export function CourseCard({ course, headingLevel = 3 }: { course: Course; headi
           {course.level} · {course.pages} pages
         </p>
         <div className="mt-5 flex items-baseline gap-2.5">
-          <span className="text-[21px] font-semibold">
-            <span className="sr-only">Price </span>
-            {formatUsd(course.priceCents)}
-          </span>
-          <s className="text-[15px] text-muted">
-            <span className="sr-only">Was </span>
-            {formatUsd(course.regularPriceCents)}
-          </s>
+          <span className="text-[15px] text-muted">Available in bundles</span>
           <span className="ml-auto text-[15px] text-link group-hover:underline" aria-hidden="true">
-            Buy ›
+            View ›
           </span>
         </div>
       </div>

@@ -23,7 +23,7 @@ Things the build needs but that are not decided or not verified. Add to this lis
 | 17 | Home stats (12+ domains, 50+ projects, 2,400+ pages, 98% success rate) copied from the live site. Confirm they are accurate, especially "98% Success Rate". | Afik | Open |
 | 18 | The live Home "View All" link goes to /products/, which is a 404 there. New site links to /courses/ and redirects /products/ to /courses/. | – | Done (info) |
 | 19 | Colours for 4 categories not in DESIGN.md (AI Creativity, AI Ethics, Data Science, Machine Learning) picked from the same family; contrast checked by a unit test. | Afik | Open – approve or change |
-| 20 | Pricing page: Enterprise plan ($1,000, "All 16+ eBooks") has no matching bundle (B7 = 7 courses for $1,000; B15 = 15 for $1,500). Starter → B3 and Professional → B5 match by price. What should Enterprise sell? | Afik | Open – button shows "not available" until decided |
+| 20 | Pricing page: Enterprise plan ($1,000, "All 16+ eBooks") has no matching bundle (B7 = 7 courses for $1,000; B15 = 15 for $1,500). Starter → B3 and Professional → B5 match by price. What should Enterprise sell? | Afik | Decided 2026-12-02: 4 bundles by course count (3/5/7/15); Enterprise = 7 courses ($1,000); courses sold only in bundles. Pricing page still shows 3 plans until the new copy is approved |
 | 21 | Pricing page and product pages still describe eBooks (pages). Switch copy to "50 video lessons" when videos are produced. | Afik | Open |
 | 22 | Video production service (TTS voice or avatar) and video hosting | Afik | Narration done (Kokoro TTS, 800 MP3); slides player built |
 | 23 | Make the GitHub repo private (owner: roir-glitch) | Roi | Open – recommended before payments go live |

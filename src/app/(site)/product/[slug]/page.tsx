@@ -5,7 +5,6 @@ import { CourseCard } from "@/components/CourseCard";
 import { Icon } from "@/components/Icon";
 import { getCategory } from "@/content/categories";
 import { courses, getCourse, productPageCopy as copy, relatedCourses } from "@/content/courses";
-import { formatUsd } from "@/lib/format";
 
 type Params = { slug: string };
 
@@ -83,21 +82,10 @@ export default async function ProductPage({ params }: { params: Promise<Params> 
                 </span>
               </div>
               <div className="p-7">
-                <div className="flex flex-wrap items-baseline gap-2.5">
-                  <span className="text-[40px] font-bold tracking-[-0.03em]">
-                    <span className="sr-only">Price </span>
-                    {formatUsd(course.priceCents)}
-                  </span>
-                  <s className="text-[17px] text-muted">
-                    <span className="sr-only">Was </span>
-                    {formatUsd(course.regularPriceCents)}
-                  </s>
-                  <span className="rounded-full bg-surface-2 px-2.5 py-1 text-[12px] font-semibold text-ink">
-                    {course.saleLabel}
-                  </span>
-                </div>
-                <Link href={`/checkout/?course=${course.slug}`} className="btn btn-primary btn-lg mt-6 w-full">
-                  {copy.cta}
+                <p className="text-[21px] font-semibold tracking-[-0.01em]">Available in bundles</p>
+                <p className="mt-1 text-[15px] text-ink-2">Choose 3, 5, 7 or 15 courses and include this one.</p>
+                <Link href="/pricing/" className="btn btn-primary btn-lg mt-6 w-full">
+                  Choose a bundle
                 </Link>
                 <ul className="mt-6 flex flex-col gap-2.5 text-[15px] text-ink-2">
                   {copy.includes.map((i) => (

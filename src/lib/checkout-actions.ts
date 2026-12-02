@@ -39,7 +39,7 @@ export async function startCheckout(form: FormData): Promise<StartResult> {
       link = { id: l.id, affiliate_id: l.affiliate_id, amount_cents: l.amount_cents };
       item.amountCents = l.amount_cents; // the link's amount was fixed when it was created
     } else if (kind === "course") {
-      item = await priceCourse(String(form.get("slug") ?? ""));
+      return { ok: false, error: "Courses are sold in bundles. Please choose a bundle on the pricing page." };
     } else if (kind === "bundle") {
       item = await priceBundle(String(form.get("code") ?? ""), courseIds);
     } else {
