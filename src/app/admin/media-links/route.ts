@@ -8,7 +8,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 // anything, and expires after 2 hours. Lets a trusted helper upload files without any key.
 export const maxDuration = 60;
 
-export async function GET() {
+export async function GET(req: Request) {
+  const handoff = new URL(req.url).searchParams.get("handoff") === "1";
   const me = await requireStaff({ admin: true });
   const db = createAdminClient();
   const [{ data: courses }, { data: lessons }] = await Promise.all([
@@ -32,8 +33,21 @@ export async function GET() {
     );
     links.push(...batch.filter((x): x is { path: string; url: string } => Boolean(x)));
   }
-  await audit(me, "media.upload_links", { type: "storage" }, null, { count: links.length });
-  return new NextResponse(JSON.stringify({ expiresInHours: 2, created: new Date().toISOString(), links }), {
+  await audit(me, "media.upload_links", { type: "storage" }, null, { count: links.length, handoff });
+  const body = JSON.stringify({ expiresInHours: 2, created: new Date().toISOString(), links });
+
+  // handoff=1: store the links file privately and return one short, 2-hour download link
+  // to it (easier to pass to a helper than an 800-link file). Removed by the sync step.
+  if (handoff) {
+    const stash = "staging/upload-links.json";
+    const up = await db.storage.from("course-files").upload(stash, new Blob([body], { type: "application/json" }), { upsert: true });
+    if (up.error) return NextResponse.json({ error: up.error.message }, { status: 500 });
+    const { data, error } = await db.storage.from("course-files").createSignedUrl(stash, 7200);
+    if (error || !data) return NextResponse.json({ error: error?.message ?? "sign failed" }, { status: 500 });
+    return NextResponse.json({ count: links.length, download: data.signedUrl }, { headers: { "Cache-Control": "no-store" } });
+  }
+
+  return new NextResponse(body, {
     headers: {
       "Content-Type": "application/json",
       "Content-Disposition": 'attachment; filename="finai-narration-upload-links.json"',

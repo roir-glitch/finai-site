@@ -55,6 +55,7 @@ export async function syncUploadedNarration(): Promise<{ linked?: number; error?
       linked += data?.length ?? 0;
     }
   }
+  await db.storage.from("course-files").remove(["staging/upload-links.json"]);
   await audit(me, "media.sync", { type: "storage" }, null, { linked });
   return { linked };
 }
