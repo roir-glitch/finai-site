@@ -214,7 +214,10 @@ export const productPageCopy = {
     "Progress tracking: the player remembers where you stopped",
     "Learn at your own pace, on desktop or phone",
     "Instant access after payment, with your invoice sent by email",
+    "180-day money-back guarantee",
   ],
+  guaranteeTitle: "180-Day Guarantee",
+  guaranteeText: "Not satisfied? Get a full refund, no questions asked.",
   howHeading: "How the lessons work",
   howText:
     "Each lesson is a short narrated slide video. The slides follow the narration point by point, and you can pause, change speed or jump between slides. When the lesson ends, a quick quiz checks what you understood before you move on.",

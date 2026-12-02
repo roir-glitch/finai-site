@@ -87,7 +87,7 @@ export const termsPage: LegalPage = {
     {
       heading: "3. Digital Products",
       paragraphs: [
-        "All eBooks and digital materials sold through our platform are digital products delivered electronically. Upon purchase, you receive a personal, non-transferable, non-exclusive license to use the content for personal or internal business purposes.",
+        "All courses and digital materials sold through our platform are digital products delivered electronically. Upon purchase, you receive a personal, non-transferable, non-exclusive license to use the content for personal or internal business purposes.",
       ],
     },
     {

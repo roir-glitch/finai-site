@@ -165,6 +165,13 @@ export default async function ProductPage({
                     </li>
                   ))}
                 </ul>
+                <div className="mt-6 flex gap-3 rounded-[16px] bg-surface-2 p-4">
+                  <Icon name="shield" size={24} color="var(--color-ink)" strokeWidth={1.6} className="shrink-0" />
+                  <div>
+                    <p className="text-[15px] font-semibold">{copy.guaranteeTitle}</p>
+                    <p className="mt-0.5 text-[14px] text-muted">{copy.guaranteeText}</p>
+                  </div>
+                </div>
               </div>
             </div>
           </aside>

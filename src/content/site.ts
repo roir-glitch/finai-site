@@ -64,8 +64,8 @@ export const homeCopy = {
       },
       {
         icon: "shield",
-        title: "Check What You Learned",
-        text: "A short quiz after every lesson shows you what you understood before you move on.",
+        title: "180-Day Guarantee",
+        text: "Full refund within 180 days. We believe in our content so deeply, the risk is entirely on us.",
       },
       {
         icon: "people",
