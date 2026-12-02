@@ -21,8 +21,11 @@ export default async function LessonPage({ params }: { params: Promise<{ slug: s
   if (!Number.isInteger(number) || number < 1) notFound();
   await requireCustomer();
   const supabase = await createClient();
-  const { data: course } = await supabase.from("courses").select("id, title").eq("slug", slug).maybeSingle();
+  const { data: course } = await supabase.from("courses").select("id, title, category_id").eq("slug", slug).maybeSingle();
   if (!course) notFound();
+  // Catalogue colours (not personal data) for the player's theme.
+  const { data: cat } = await createAdminClient().from("categories").select("name, tint, ink").eq("id", course.category_id).maybeSingle();
+  const theme = { tint: cat?.tint ?? "#f5f5f7", ink: cat?.ink ?? "#1d1d1f", category: cat?.name ?? course.title };
   // RLS returns the lesson only if this customer holds an active entitlement for the course.
   const { data: lesson } = await supabase
     .from("lessons")
@@ -52,7 +55,7 @@ export default async function LessonPage({ params }: { params: Promise<{ slug: s
 
       <div className="mt-6">
         {videoUrl && /\.(mp3|m4a|ogg|opus)(\?|$)/i.test(lesson.video_path ?? "") ? (
-          <LessonPlayer audioUrl={videoUrl} title={lesson.title} slides={slides} />
+          <LessonPlayer audioUrl={videoUrl} title={lesson.title} slides={slides} storageKey={lesson.id} theme={theme} quizAnchor={questions.length > 0 ? "quiz" : undefined} />
         ) : videoUrl ? (
           <video controls preload="metadata" className="aspect-video w-full rounded-[24px] bg-ink" src={videoUrl} controlsList="nodownload" />
         ) : (
@@ -91,7 +94,7 @@ export default async function LessonPage({ params }: { params: Promise<{ slug: s
         <div className="mt-4 text-[17px] leading-[1.7] whitespace-pre-line text-ink-2">{lesson.script}</div>
       </details>
 
-      {questions.length > 0 && <Quiz lessonId={lesson.id} questions={questions} nextHref={next} />}
+      {questions.length > 0 && <div id="quiz" className="scroll-mt-24"><Quiz lessonId={lesson.id} questions={questions} nextHref={next} /></div>}
 
       <nav aria-label="Lessons" className="mt-10 flex justify-between gap-4">
         {prev ? <Link href={prev} className="btn btn-secondary btn-md">‹ Previous</Link> : <span />}
