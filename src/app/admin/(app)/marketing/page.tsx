@@ -27,7 +27,7 @@ export default async function Marketing() {
       <h2 className="mt-10 mb-3 text-[19px] font-semibold">Sent campaigns</h2>
       <Table head={["Date", "Subject", "Recipients"]} min={600}>
         {(campaigns ?? []).map((c) => (
-          <tr key={c.id}><td className={td}>{new Date(c.created_at).toLocaleString("en-GB")}</td><td className={td}>{c.subject}</td><td className={td}>{c.recipients}</td></tr>
+          <tr key={c.id}><td className={td}>{new Date(c.created_at).toLocaleString("en-GB", { timeZone: "Asia/Jerusalem" })}</td><td className={td}>{c.subject}</td><td className={td}>{c.recipients}</td></tr>
         ))}
       </Table>
     </>

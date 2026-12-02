@@ -39,7 +39,7 @@ export default async function Customers({ searchParams }: { searchParams: Promis
           <tr key={c.id}>
             <td className={`${td} break-all`}>{c.email}</td>
             <td className={td}>{c.full_name ?? "—"}</td>
-            <td className={td}>{new Date(c.created_at).toLocaleDateString("en-GB")}</td>
+            <td className={td}>{new Date(c.created_at).toLocaleDateString("en-GB", { timeZone: "Asia/Jerusalem" })}</td>
             <td className={td}>
               <ul className="flex flex-col gap-1">
                 {(ents ?? []).filter((e) => e.customer_id === c.id).map((e) => (

@@ -22,7 +22,7 @@ export default async function Content() {
             return (
               <tr key={c.id}>
                 <td className={td}>{c.title}</td><td className={td}>{ls.length}</td><td className={td}>{ls.filter((l) => l.video_path).length}</td>
-                <td className={td}>{last ? new Date(last).toLocaleString("en-GB") : "—"}</td>
+                <td className={td}>{last ? new Date(last).toLocaleString("en-GB", { timeZone: "Asia/Jerusalem" }) : "—"}</td>
               </tr>
             );
           })}

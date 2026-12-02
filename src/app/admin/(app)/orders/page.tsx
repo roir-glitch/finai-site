@@ -31,7 +31,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<S
       <Table head={["Date", "Ref", "Customer", "Item", "Amount", "Status", "Source / partner", "Card", ""]} min={1100}>
         {(orders ?? []).map((o) => (
           <tr key={o.ref}>
-            <td className={td}>{new Date(o.created_at).toLocaleString("en-GB")}</td>
+            <td className={td}>{new Date(o.created_at).toLocaleString("en-GB", { timeZone: "Asia/Jerusalem" })}</td>
             <td className={`${td} font-mono text-[12px]`}>{o.ref}</td>
             <td className={`${td} break-all`}>{o.customer_email}</td>
             <td className={td}>{(o.bundles as unknown as { name: string } | null)?.name ?? (o.courses as unknown as { title: string } | null)?.title}</td>

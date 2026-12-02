@@ -20,7 +20,7 @@ export default async function Staff() {
       </div>
       <Table head={["Email", "Role", "Status", "Since"]} min={600}>
         {(staff ?? []).map((s) => (
-          <tr key={s.email}><td className={td}>{s.email}</td><td className={td}>{s.role}</td><td className={td}>{s.status}</td><td className={td}>{new Date(s.created_at).toLocaleDateString("en-GB")}</td></tr>
+          <tr key={s.email}><td className={td}>{s.email}</td><td className={td}>{s.role}</td><td className={td}>{s.status}</td><td className={td}>{new Date(s.created_at).toLocaleDateString("en-GB", { timeZone: "Asia/Jerusalem" })}</td></tr>
         ))}
       </Table>
     </>

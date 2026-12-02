@@ -17,13 +17,13 @@ export default async function Logs({ searchParams }: { searchParams: Promise<{ t
       {emails ? (
         <Table head={["When", "To", "Template", "Status", "Subject", "Body"]} min={1000}>
           {(rows ?? []).map((r: Record<string, unknown>) => (
-            <tr key={String(r.id)}><td className={td}>{new Date(String(r.created_at)).toLocaleString("en-GB")}</td><td className={`${td} break-all`}>{String(r.to_email)}</td><td className={td}>{String(r.template)}</td><td className={`${td} text-[12px] ${String(r.status).startsWith("failed") ? "text-[#b42318]" : ""}`}>{String(r.transport)} · {String(r.status)}</td><td className={td}>{String(r.subject)}</td><td className={`${td} text-[12px] whitespace-pre-line text-muted`}>{String(r.body)}</td></tr>
+            <tr key={String(r.id)}><td className={td}>{new Date(String(r.created_at)).toLocaleString("en-GB", { timeZone: "Asia/Jerusalem" })}</td><td className={`${td} break-all`}>{String(r.to_email)}</td><td className={td}>{String(r.template)}</td><td className={`${td} text-[12px] ${String(r.status).startsWith("failed") ? "text-[#b42318]" : ""}`}>{String(r.transport)} · {String(r.status)}</td><td className={td}>{String(r.subject)}</td><td className={`${td} text-[12px] whitespace-pre-line text-muted`}>{String(r.body)}</td></tr>
           ))}
         </Table>
       ) : (
         <Table head={["When", "Who", "Action", "Target", "Details"]} min={1000}>
           {(rows ?? []).map((r: Record<string, unknown>) => (
-            <tr key={String(r.id)}><td className={td}>{new Date(String(r.created_at)).toLocaleString("en-GB")}</td><td className={td}>{String(r.actor_email ?? "")}</td><td className={td}>{String(r.action)}</td><td className={`${td} text-[12px]`}>{String(r.target_type ?? "")} {String(r.target_id ?? "")}</td><td className={`${td} font-mono text-[11px] text-muted`}>{r.after ? JSON.stringify(r.after).slice(0, 200) : ""}</td></tr>
+            <tr key={String(r.id)}><td className={td}>{new Date(String(r.created_at)).toLocaleString("en-GB", { timeZone: "Asia/Jerusalem" })}</td><td className={td}>{String(r.actor_email ?? "")}</td><td className={td}>{String(r.action)}</td><td className={`${td} text-[12px]`}>{String(r.target_type ?? "")} {String(r.target_id ?? "")}</td><td className={`${td} font-mono text-[11px] text-muted`}>{r.after ? JSON.stringify(r.after).slice(0, 200) : ""}</td></tr>
           ))}
         </Table>
       )}
