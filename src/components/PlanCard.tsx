@@ -20,13 +20,18 @@ export function PlanCard({
   paymentNote?: string;
 }) {
   const dark = plan.featured;
-  const showTier = Boolean(discountLabel) && Boolean(plan.tier);
+  // /pricing keeps the tier line on every card (empty for Ultimate) so names and prices line up.
+  const showTier = Boolean(discountLabel);
   const mutedClass = dark ? "text-muted-on-dark" : "text-muted";
   return (
     <div
       className={`flex flex-col rounded-[24px] px-8 py-10 ${dark ? "bg-ink text-surface-2" : "bg-surface-2 text-ink"}`}
     >
-      {showTier && <p className={`mb-2 text-[13px] font-semibold ${mutedClass}`}>{plan.tier}</p>}
+      {showTier && (
+        <p className={`mb-2 text-[13px] font-semibold ${mutedClass}`} aria-hidden={plan.tier ? undefined : true}>
+          {plan.tier || " "}
+        </p>
+      )}
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-[24px] font-semibold">{plan.name}</h3>
         {dark && (
