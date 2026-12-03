@@ -19,6 +19,8 @@ export default async function Bundles() {
               <div className="flex flex-wrap items-center gap-4 text-[13px]">
                 <label className="flex items-center gap-2">Name<input name="name" defaultValue={b.name} className={`${inputCls} w-64`} /></label>
                 <label className="flex items-center gap-2">Price $<input name="price" defaultValue={(b.price_cents / 100).toFixed(2)} className={`${inputCls} w-28`} /></label>
+                <label className="flex items-center gap-2">Price before discount $<input name="regular" defaultValue={b.regular_price_cents ? (b.regular_price_cents / 100).toFixed(2) : ""} placeholder="none" className={`${inputCls} w-28`} /></label>
+                <label className="flex items-center gap-2">Discount %<input name="discount" defaultValue={b.discount_percent ?? ""} placeholder="none" inputMode="numeric" className={`${inputCls} w-20`} /></label>
                 <label className="flex items-center gap-2"><input type="checkbox" name="active" defaultChecked={b.active} />On sale</label>
               </div>
             </ActionForm>

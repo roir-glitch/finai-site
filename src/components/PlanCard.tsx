@@ -15,7 +15,7 @@ export function PlanCard({
   features: readonly string[];
   href: string;
   popularLabel?: string;
-  /** /pricing shows tier, discount and "One-time payment"; Home does not. */
+  /** /pricing shows tier, discount and "One-time payment"; Home does not. "{pct}" = plan.discountPercent. */
   discountLabel?: string;
   paymentNote?: string;
 }) {
@@ -52,11 +52,11 @@ export function PlanCard({
             {formatUsd(plan.regularPriceCents)}
           </s>
         )}
-        {discountLabel && plan.regularPriceCents > plan.priceCents && (
+        {discountLabel && plan.discountPercent > 0 && (
           <span
             className={`rounded-full px-2.5 py-1 text-[12px] font-semibold ${dark ? "bg-white/10 text-surface-2" : "bg-white text-ink"}`}
           >
-            {discountLabel}
+            {discountLabel.replace("{pct}", String(plan.discountPercent))}
           </span>
         )}
       </div>

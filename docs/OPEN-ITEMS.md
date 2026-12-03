@@ -33,3 +33,4 @@ Things the build needs but that are not decided or not verified. Add to this lis
 | 27 | Run supabase/migrations/0004_marketing.sql (campaigns + unsubscribes) | Afik | Open |
 | 28 | Marketing open/click stats need a real email service with tracking | Afik | Open |
 | 29 | Decided 2026-12-02 (Afik): "was" prices and -20% label as on the live site; support levels exactly as live (Email / Priority / Dedicated); 180-day guarantee; lifetime access; no consultation; nothing added beyond what was asked. Team licence: removed (Afik, 2026-12-02) | Afik | Done |
+| 30 | Run supabase/migrations/0005_bundle_discount.sql (price before discount + discount % per bundle, editable in Back office › Bundles; decided 2026-12-03) | Afik | Open |

@@ -46,6 +46,8 @@ export interface Plan {
   description: string;
   priceCents: number;
   regularPriceCents: number;
+  /** Discount label on /pricing ("-20% OFF"); 0 = no label. Editable in Back office › Bundles. */
+  discountPercent: number;
   featured: boolean;
   cta: string;
 }

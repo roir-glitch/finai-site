@@ -34,10 +34,21 @@ export async function getBundle(code: string) {
  *  Falls back to the static price if the database is not reachable. */
 export async function withLivePrices(plans: readonly Plan[]): Promise<Plan[]> {
   if (!serviceRoleConfigured) return [...plans];
-  const { data } = await createAdminClient().from("bundles").select("code, price_cents");
-  const price = new Map((data ?? []).map((b) => [b.code as string, b.price_cents as number]));
+  const db = createAdminClient();
+  type Row = { code: string; price_cents: number; regular_price_cents?: number | null; discount_percent?: number | null };
+  let { data, error } = await db.from("bundles").select("code, price_cents, regular_price_cents, discount_percent");
+  // Before migration 0005 the discount columns do not exist: use the live price only.
+  if (error) ({ data } = await db.from("bundles").select("code, price_cents"));
+  const rows = new Map(((data ?? []) as Row[]).map((b) => [b.code, b]));
   return plans.map((p) => {
-    const live = price.get(PLAN_TO_BUNDLE[p.slug] ?? "");
-    return live ? { ...p, priceCents: live } : p;
+    const b = rows.get(PLAN_TO_BUNDLE[p.slug] ?? "");
+    if (!b?.price_cents) return p;
+    if (!("regular_price_cents" in b)) return { ...p, priceCents: b.price_cents };
+    return {
+      ...p,
+      priceCents: b.price_cents,
+      regularPriceCents: b.regular_price_cents ?? b.price_cents,
+      discountPercent: b.discount_percent ?? 0,
+    };
   });
 }

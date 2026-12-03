@@ -46,10 +46,26 @@ export async function updateBundle(_: AdminState, f: FormData): Promise<AdminSta
   const price = cents(str(f, "price"));
   const name = str(f, "name");
   if (!(price > 0) || !name) return { error: "Name and a positive price are required." };
+  // Optional: price before discount and discount % (empty = not shown on /pricing).
+  const regularRaw = str(f, "regular");
+  const regular = regularRaw ? cents(regularRaw) : null;
+  if (regular !== null && !(regular > price)) return { error: "Price before discount must be higher than the price, or empty." };
+  const discountRaw = str(f, "discount").replace("%", "").trim();
+  const discount = discountRaw ? Number(discountRaw) : null;
+  if (discount !== null && !(Number.isInteger(discount) && discount >= 1 && discount <= 99))
+    return { error: "Discount % must be a whole number from 1 to 99, or empty." };
   const db = createAdminClient();
-  const { data: before } = await db.from("bundles").select("name, price_cents, active").eq("id", id).single();
-  const after = { name, price_cents: price, active: f.get("active") === "on", updated_at: new Date().toISOString() };
-  await db.from("bundles").update(after).eq("id", id);
+  const { data: before } = await db.from("bundles").select("*").eq("id", id).single();
+  const after = {
+    name,
+    price_cents: price,
+    regular_price_cents: regular,
+    discount_percent: discount,
+    active: f.get("active") === "on",
+    updated_at: new Date().toISOString(),
+  };
+  const { error } = await db.from("bundles").update(after).eq("id", id);
+  if (error) return { error: "Could not save. If migration 0005_bundle_discount.sql has not been run yet, run it first." };
   await audit(me, "bundle.update", { type: "bundle", id }, before, after);
   revalidatePath("/admin/bundles/");
   revalidatePath("/pricing/");
