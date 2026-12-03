@@ -8,8 +8,11 @@ emails and lesson player tested.
 
 ## Afik's steps, in order
 
-1. WordPress: export the WooCommerce orders CSV (before WordPress is switched off).
-2. Vercel: upgrade to Pro (Hobby forbids commercial use).
+Hosting: Vercel Hobby for now (Afik, 2026-12-03; Pro later). The Docker/nginx and Amplify
+files stay in the repo unused. Old customers: no access needed (Afik, 2026-12-02); the
+Import tool stays.
+
+
 3. Authorize.Net LIVE account: webhook to https://finaisolutions.co/api/authnet/webhook/
    (authcapture.created, capture.created, refund.created, void.created; Active);
    API Login ID, a new Transaction Key and a Signature Key. A new Transaction Key stops the
@@ -21,7 +24,6 @@ emails and lesson player tested.
 6. Supabase › Authentication › URL Configuration: Site URL https://finaisolutions.co,
    Redirect URLs https://finaisolutions.co/** and https://pay.finaisolutions.co/**.
 7. Vercel: Redeploy.
-8. Back office › Import: upload the CSV from step 1, Preview, then Grant access.
 9. One real purchase, then refund it in Authorize.Net; check the order turns refunded.
 10. Roi: make the GitHub repo private.
 

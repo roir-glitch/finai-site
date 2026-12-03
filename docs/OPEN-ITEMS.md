@@ -7,14 +7,14 @@ Things the build needs but that are not decided or not verified. Add to this lis
 | 1 | Which courses belong to each bundle | Afik | Closed 2026-11-29 – customer picks |
 | 2 | Course content | Afik | Closed 2026-11-29 – new video courses written by AI agents, reviewed by AI reviewer |
 | 3 | Are the testimonials on the live site from real customers? | Afik | Done 2026-12-02: testimonials stay off (Afik) |
-| 4 | Migrate existing WooCommerce customers and their access? | Afik | Tool built 2026-12-02: Back office › Import (WooCommerce orders CSV, preview, grant). Needs the CSV export from Afik before WordPress goes off |
+| 4 | Migrate existing WooCommerce customers and their access? | Afik | Not needed (Afik, 2026-12-02); Import tool kept |
 | 5 | Email provider: Resend (decided 2026-12-01). Still open: one sending subdomain or a separate one for marketing | Afik | Open |
 | 6 | Authorize.Net sandbox keys, then live account | Afik | Sandbox done 2026-12-01 (payment, webhook, reconciliation tested). Live keys: on go-live day |
 | 7 | Resend account, API key, verified sending domain (DNS records added by whoever manages finaisolutions.co) | Afik | Done 2026-12-01 – mail.finaisolutions.co verified |
 | 8 | Supabase keys for project `finai-site` | Afik | Done |
 | 9 | Payment-links system signal spec (`docs/PRODUCT-SITE-SIGNAL.md` in that project) | Afik | Open |
 | 10 | Invoice business details beyond name and address shown on the live site | Afik | Done 2026-12-02: Company No. 41-4504676 + address on invoices |
-| 11 | Vercel Pro before go-live (Hobby forbids commercial use) | Afik | Open |
+| 11 | Vercel Pro before go-live (Hobby forbids commercial use) | Afik | Afik, 2026-12-03: launch on Hobby, upgrade later |
 | 12 | Course cover images: the live site has none (WooCommerce placeholder only). Using the category colour tiles from DESIGN.md until real covers exist. Send covers if wanted. | Afik | Open |
 | 13 | The live product feed has a 4th plan "Starter" at $1.00 (slug `starter-1`) that no page shows. Looks like a test product; not copied. Confirm it can be ignored. | Afik | Open |
 | 14 | Live Home pricing section and live /pricing/ page list different contents (Professional: "8" vs "5 Advanced AI eBooks"; Enterprise: "All 16+" vs "All 8 AI eBooks"). Reproduced as-is (SPEC §1). Say if you want them aligned. | Afik | Done 2026-12-02: Home and /pricing/ show the same 4 bundles |
