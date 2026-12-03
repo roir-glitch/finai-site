@@ -175,3 +175,24 @@ export async function setStaff(_: AdminState, f: FormData): Promise<AdminState> 
   revalidatePath("/admin/staff/");
   return { ok: true, message: role === "customer" ? "Back-office access removed." : `Role set to ${role}. They set up 2FA on first sign-in.` };
 }
+
+// ───────────── Payment links (staff) ─────────────
+
+/** Customer service creates a payment link for a bundle at any amount (as on the old pay page). */
+export async function createStaffLink(_: AdminState, f: FormData): Promise<AdminState> {
+  const me = await requireStaff();
+  const bundleId = str(f, "bundle");
+  const amount = cents(str(f, "amount"));
+  const days = Number(str(f, "days"));
+  if (!(amount > 0)) return { error: "Enter an amount in dollars, for example 180." };
+  const db = createAdminClient();
+  const { data: b } = await db.from("bundles").select("id, name, active").eq("id", bundleId).maybeSingle();
+  if (!b?.active) return { error: "Choose a bundle that is on sale." };
+  const expires_at = [1, 7, 30].includes(days) ? new Date(Date.now() + days * 864e5).toISOString() : null;
+  const row = { bundle_id: b.id, amount_cents: amount, created_by: me.id, expires_at };
+  const { data: link, error } = await db.from("payment_links").insert(row).select("id, token").single();
+  if (error || !link) return { error: "Could not create the link." };
+  await audit(me, "payment_link.create", { type: "payment_link", id: link.id }, null, { bundle: b.name, amount_cents: amount, expires_at });
+  revalidatePath("/admin/links/");
+  return { ok: true, message: "Link created. Copy it from the list below." };
+}

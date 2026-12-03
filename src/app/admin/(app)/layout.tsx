@@ -6,6 +6,7 @@ import { supabaseConfigured } from "@/lib/env";
 const nav = [
   ["/admin/", "Dashboard"],
   ["/admin/orders/", "Orders"],
+  ["/admin/links/", "Payment links"],
   ["/admin/customers/", "Customers"],
   ["/admin/import/", "Import"],
   ["/admin/affiliates/", "Partners"],
