@@ -16,15 +16,17 @@ interface Props {
   linkToken?: string;
   pickCount?: number;
   courses?: PickableCourse[];
+  /** Courses already chosen on the payment link by customer service: no picking here. */
+  fixedCourses?: boolean;
 }
 
 /** Collects email + consent (+ bundle picks), then hands off to Authorize.Net's hosted page. */
-export function CheckoutForm({ kind, slug, code, linkToken, pickCount = 0, courses = [] }: Props) {
+export function CheckoutForm({ kind, slug, code, linkToken, pickCount = 0, courses = [], fixedCourses = false }: Props) {
   const [picked, setPicked] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const [handoff, setHandoff] = useState<{ url: string; token: string } | null>(null);
-  const needPicks = kind === "bundle";
+  const needPicks = kind === "bundle" && !fixedCourses;
   const remaining = pickCount - picked.length;
   const canPay = !needPicks || remaining === 0;
 

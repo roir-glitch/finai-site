@@ -27,7 +27,7 @@ export async function startCheckout(form: FormData): Promise<StartResult> {
     if (linkToken) {
       const { data: l } = await db
         .from("payment_links")
-        .select("id, affiliate_id, amount_cents, status, expires_at, course_id, bundle_id, courses(slug), bundles(code)")
+        .select("*, courses(slug), bundles(code)")
         .eq("token", linkToken)
         .maybeSingle();
       if (!l || l.status !== "active" || (l.expires_at && new Date(l.expires_at) < new Date())) {
@@ -35,7 +35,9 @@ export async function startCheckout(form: FormData): Promise<StartResult> {
       }
       const courseSlug = (l.courses as unknown as { slug: string } | null)?.slug;
       const bundleCode = (l.bundles as unknown as { code: string } | null)?.code;
-      item = courseSlug ? await priceCourse(courseSlug) : await priceBundle(bundleCode ?? "", courseIds);
+      // Courses chosen by customer service on the link win over anything sent by the browser.
+      const fixed = (l.course_ids as string[] | null | undefined) ?? [];
+      item = courseSlug ? await priceCourse(courseSlug) : await priceBundle(bundleCode ?? "", fixed.length ? fixed : courseIds);
       link = { id: l.id, affiliate_id: l.affiliate_id, amount_cents: l.amount_cents };
       item.amountCents = l.amount_cents; // the link's amount was fixed when it was created
     } else if (kind === "course") {

@@ -3,6 +3,7 @@ import { ActionForm } from "@/components/admin/ActionForm";
 import { PageTitle, Table, cardCls, inputCls, td } from "@/components/admin/ui";
 import { createStaffLink } from "@/lib/admin-actions";
 import { requireStaff } from "@/lib/auth";
+import { pickableCourses } from "@/lib/catalog-db";
 import { appUrl } from "@/lib/env";
 import { formatUsd } from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -12,21 +13,24 @@ export const dynamic = "force-dynamic";
 export default async function StaffLinks() {
   await requireStaff();
   const db = createAdminClient();
-  const [{ data: bundles }, { data: links }] = await Promise.all([
-    db.from("bundles").select("id, name, price_cents").eq("active", true).order("course_count"),
+  const [{ data: bundles }, { data: links }, courses] = await Promise.all([
+    db.from("bundles").select("id, name, price_cents, course_count").eq("active", true).order("course_count"),
     db
       .from("payment_links")
-      .select("id, token, amount_cents, expires_at, status, created_at, bundles(name), profiles(email)")
+      .select("*, bundles(name), profiles(email)")
       .is("affiliate_id", null)
       .order("created_at", { ascending: false })
       .limit(100),
+    pickableCourses(),
   ]);
+  const title = new Map(courses.map((c) => [c.id, c.title]));
+  const groups = [...new Set(courses.map((c) => c.categoryName))];
   const base = appUrl();
   return (
     <>
       <PageTitle
         title="Payment links."
-        sub="Choose a bundle, type the amount the customer will pay, and send the link. The customer picks the courses and pays that amount."
+        sub="Choose a bundle, type the amount the customer will pay, and send the link. Tick the customer's courses, or tick none to let the customer pick them."
       />
       <ActionForm action={createStaffLink} submit="Create link" className={cardCls}>
         <div className="flex flex-wrap items-center gap-4 text-[13px]">
@@ -46,10 +50,23 @@ export default async function StaffLinks() {
             </select>
           </label>
         </div>
+        <fieldset className="mt-5">
+          <legend className="text-[13px] font-semibold">Courses (optional): tick exactly as many as the bundle has ({(bundles ?? []).map((b) => `${b.name.split(" ")[0]} ${b.course_count}`).join(", ")})</legend>
+          {groups.map((g) => (
+            <div key={g} className="mt-3">
+              <p className="text-[12px] text-muted">{g}</p>
+              <div className="mt-1 grid gap-x-6 gap-y-1 text-[13px] sm:grid-cols-2 lg:grid-cols-3">
+                {courses.filter((c) => c.categoryName === g).map((c) => (
+                  <label key={c.id} className="flex items-center gap-2"><input type="checkbox" name="courses" value={c.id} />{c.title}</label>
+                ))}
+              </div>
+            </div>
+          ))}
+        </fieldset>
       </ActionForm>
       <div className="mt-8">
-        <Table head={["Created", "By", "Bundle", "Amount", "Expires", "Link"]}>
-          {(links ?? []).length === 0 && <tr><td colSpan={6} className={`${td} text-muted`}>No links yet.</td></tr>}
+        <Table head={["Created", "By", "Bundle", "Courses", "Amount", "Expires", "Link"]}>
+          {(links ?? []).length === 0 && <tr><td colSpan={7} className={`${td} text-muted`}>No links yet.</td></tr>}
           {(links ?? []).map((l) => {
             const expired = l.status !== "active" || (l.expires_at && new Date(l.expires_at) < new Date());
             return (
@@ -57,6 +74,7 @@ export default async function StaffLinks() {
                 <td className={td}>{new Date(l.created_at).toLocaleString("en-GB", { timeZone: "Asia/Jerusalem" })}</td>
                 <td className={td}>{(l.profiles as unknown as { email: string } | null)?.email ?? "—"}</td>
                 <td className={td}>{(l.bundles as unknown as { name: string } | null)?.name ?? "—"}</td>
+                <td className={`${td} text-[13px]`}>{((l.course_ids as string[] | null | undefined) ?? []).map((id) => title.get(id) ?? "?").join(", ") || "Customer picks"}</td>
                 <td className={td}>{formatUsd(l.amount_cents)}</td>
                 <td className={td}>{expired ? "Expired" : l.expires_at ? new Date(l.expires_at).toLocaleDateString("en-GB", { timeZone: "Asia/Jerusalem" }) : "Never"}</td>
                 <td className={td}>{!expired && <CopyButton text={`${base}/pay/${l.token}/`} label="Copy link" />}</td>

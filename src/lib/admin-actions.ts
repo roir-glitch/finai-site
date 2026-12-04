@@ -186,13 +186,22 @@ export async function createStaffLink(_: AdminState, f: FormData): Promise<Admin
   const days = Number(str(f, "days"));
   if (!(amount > 0)) return { error: "Enter an amount in dollars, for example 180." };
   const db = createAdminClient();
-  const { data: b } = await db.from("bundles").select("id, name, active").eq("id", bundleId).maybeSingle();
+  const { data: b } = await db.from("bundles").select("id, name, code, course_count, active").eq("id", bundleId).maybeSingle();
   if (!b?.active) return { error: "Choose a bundle that is on sale." };
+  // Optional: the exact courses for this customer. None ticked = the customer picks them.
+  const picked = [...new Set(f.getAll("courses").map(String))];
+  if (picked.length) {
+    if (picked.length !== b.course_count) return { error: `${b.name}: tick exactly ${b.course_count} courses, or none to let the customer choose.` };
+    const { data: ok } = await db.from("courses").select("id").in("id", picked).eq("active", true);
+    if ((ok?.length ?? 0) !== picked.length) return { error: "One of the ticked courses is not available." };
+  }
   const expires_at = [1, 7, 30].includes(days) ? new Date(Date.now() + days * 864e5).toISOString() : null;
-  const row = { bundle_id: b.id, amount_cents: amount, created_by: me.id, expires_at };
+  const row = { bundle_id: b.id, amount_cents: amount, created_by: me.id, expires_at, ...(picked.length ? { course_ids: picked } : {}) };
   const { data: link, error } = await db.from("payment_links").insert(row).select("id, token").single();
-  if (error || !link) return { error: "Could not create the link." };
-  await audit(me, "payment_link.create", { type: "payment_link", id: link.id }, null, { bundle: b.name, amount_cents: amount, expires_at });
+  if (error || !link) {
+    return { error: picked.length ? "Could not create the link. If migration 0006_link_courses.sql has not been run yet, run it first." : "Could not create the link." };
+  }
+  await audit(me, "payment_link.create", { type: "payment_link", id: link.id }, null, { bundle: b.name, amount_cents: amount, expires_at, course_ids: picked });
   revalidatePath("/admin/links/");
   return { ok: true, message: "Link created. Copy it from the list below." };
 }
