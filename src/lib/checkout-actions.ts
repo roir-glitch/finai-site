@@ -1,11 +1,15 @@
 "use server";
 import { headers } from "next/headers";
 import { getHostedPaymentToken, hostedFormUrl } from "./authnet";
-import { appUrl, authnetConfigured, serviceRoleConfigured } from "./env";
+import { appUrl, authnetConfigured, serviceRoleConfigured, shopifyConfigured } from "./env";
 import { PricingError, priceBundle, priceCourse, type PricedItem } from "./pricing";
+import { createDraftCheckout } from "./shopify";
 import { createAdminClient } from "./supabase/admin";
 
-export type StartResult = { ok: true; formUrl: string; token: string } | { ok: false; error: string };
+export type StartResult =
+  | { ok: true; formUrl: string; token: string }
+  | { ok: true; redirectUrl: string } // Shopify checkout (currencies other than USD)
+  | { ok: false; error: string };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -26,6 +30,8 @@ export async function startCheckout(form: FormData): Promise<StartResult> {
   const db = createAdminClient();
   let item: PricedItem;
   let link: { id: string; affiliate_id: string | null; amount_cents: number } | null = null;
+  // USD = Authorize.Net (unchanged). Any other currency = Shopify checkout. A link fixes its own currency.
+  let currency = String(form.get("currency") ?? "USD").toUpperCase();
   try {
     if (linkToken) {
       const { data: l } = await db
@@ -42,11 +48,19 @@ export async function startCheckout(form: FormData): Promise<StartResult> {
       const fixed = (l.course_ids as string[] | null | undefined) ?? [];
       item = courseSlug ? await priceCourse(courseSlug) : await priceBundle(bundleCode ?? "", fixed.length ? fixed : courseIds);
       link = { id: l.id, affiliate_id: l.affiliate_id, amount_cents: l.amount_cents };
-      item.amountCents = l.amount_cents; // the link's amount was fixed when it was created
+      item.amountCents = l.amount_cents; // the link's amount (in the link's currency) was fixed when it was created
+      currency = String(l.currency ?? "USD").toUpperCase();
     } else if (kind === "course") {
       return { ok: false, error: "Courses are sold in bundles. Please choose a bundle on the pricing page." };
     } else if (kind === "bundle") {
       item = await priceBundle(String(form.get("code") ?? ""), courseIds);
+      if (currency !== "USD") {
+        // Price in another currency comes from Back office › Bundles, never from the browser.
+        const { data: b } = await db.from("bundles").select("prices").eq("id", item.bundleId!).maybeSingle();
+        const p = Number((b?.prices as Record<string, number> | null | undefined)?.[currency] ?? 0);
+        if (!(p > 0)) return { ok: false, error: "This currency is not available for this bundle." };
+        item.amountCents = p;
+      }
     } else {
       return { ok: false, error: "Nothing to pay for." };
     }
@@ -54,6 +68,10 @@ export async function startCheckout(form: FormData): Promise<StartResult> {
     if (e instanceof PricingError) return { ok: false, error: e.message };
     throw e;
   }
+
+  const viaShopify = currency !== "USD";
+  if (viaShopify && !shopifyConfigured) return { ok: false, error: "Payment in this currency is not available yet." };
+  if (!/^[A-Z]{3}$/.test(currency)) return { ok: false, error: "Unknown currency." };
 
   const h = await headers();
   const ip = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || null;
@@ -68,7 +86,9 @@ export async function startCheckout(form: FormData): Promise<StartResult> {
       bundle_id: item.bundleId,
       course_id: item.courseId,
       course_ids: item.courseIds,
-      amount_cents: item.amountCents,
+      // amount_cents stays USD: for Shopify it is filled with Shopify's USD amount once paid.
+      amount_cents: viaShopify ? 0 : item.amountCents,
+      ...(viaShopify ? { provider: "shopify", currency, currency_amount_cents: item.amountCents } : {}),
       customer_ip: ip,
       terms_accepted_at: new Date().toISOString(),
       marketing_consent: marketing,
@@ -76,6 +96,16 @@ export async function startCheckout(form: FormData): Promise<StartResult> {
     .select("ref")
     .single();
   if (error || !order) return { ok: false, error: "Could not start the payment. Please try again." };
+
+  if (viaShopify) {
+    try {
+      const redirectUrl = await createDraftCheckout({ ref: order.ref, title: item.description, amountCents: item.amountCents, currency, email, phone });
+      return { ok: true, redirectUrl };
+    } catch {
+      await db.from("orders").update({ status: "declined", decline_reason: "Could not open the Shopify checkout" }).eq("ref", order.ref);
+      return { ok: false, error: "The payment page could not be opened. Please try again in a moment." };
+    }
+  }
 
   const base = appUrl();
   try {

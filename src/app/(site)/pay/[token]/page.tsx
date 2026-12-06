@@ -4,7 +4,7 @@ import { CheckoutForm } from "@/components/checkout/CheckoutForm";
 import { Icon } from "@/components/Icon";
 import { pickableCourses } from "@/lib/catalog-db";
 import { authnetConfigured, serviceRoleConfigured } from "@/lib/env";
-import { formatUsd } from "@/lib/format";
+import { formatMoney } from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const metadata: Metadata = { title: "Payment" };
@@ -34,7 +34,7 @@ export default async function PayLinkPage({ params }: { params: Promise<{ token:
         <p className="text-[13px] font-semibold text-muted">{course ? "Course" : fixedTitles.length ? `${bundle?.course_count} courses` : `Choose any ${bundle?.course_count} courses`}</p>
         <div className="mt-1 flex flex-wrap items-baseline justify-between gap-3">
           <h2 className="text-[21px] font-semibold">{course?.title ?? bundle?.name}</h2>
-          <p className="text-[21px] font-semibold">{formatUsd(link.amount_cents)}</p>
+          <p className="text-[21px] font-semibold">{formatMoney(link.amount_cents, link.currency ?? "USD")}</p>
         </div>
         {fixedTitles.length > 0 && (
           <ul className="mt-4 flex flex-col gap-1.5 text-[15px]">
@@ -49,9 +49,9 @@ export default async function PayLinkPage({ params }: { params: Promise<{ token:
       ) : !authnetConfigured ? (
         <p role="status" className="mt-6 flex gap-3 rounded-[20px] bg-surface-2 p-6 text-[15px]"><Icon name="info" size={22} className="shrink-0" />Payments are not connected yet.</p>
       ) : course ? (
-        <CheckoutForm kind="course" slug={course.slug} linkToken={link.token} />
+        <CheckoutForm kind="course" slug={course.slug} linkToken={link.token} currencies={[{ code: link.currency ?? "USD", amountCents: link.amount_cents }]} />
       ) : (
-        <CheckoutForm kind="bundle" code={bundle!.code} linkToken={link.token} pickCount={bundle!.course_count} courses={all} fixedCourses={fixedTitles.length > 0} />
+        <CheckoutForm kind="bundle" code={bundle!.code} linkToken={link.token} pickCount={bundle!.course_count} courses={all} fixedCourses={fixedTitles.length > 0} currencies={[{ code: link.currency ?? "USD", amountCents: link.amount_cents }]} />
       )}
     </section>
   );

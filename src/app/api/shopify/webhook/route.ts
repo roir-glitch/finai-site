@@ -1,0 +1,84 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { audit } from "@/lib/audit";
+import { serviceRoleConfigured, shopifyConfigured } from "@/lib/env";
+import { fulfillApprovedPayment, reverseOrder } from "@/lib/fulfillment";
+import { refFromShopifyOrder, verifyShopifyWebhook } from "@/lib/shopify";
+import { createAdminClient } from "@/lib/supabase/admin";
+
+// Shopify webhook (orders/paid, refunds/create, orders/cancelled). Exempt from the site
+// password (middleware) because it carries its own HMAC signature.
+
+const cents = (v: string | number | null | undefined) => Math.round(Number(v ?? 0) * 100);
+
+type Money = { amount: string; currency_code: string };
+interface ShopifyOrder {
+  id: number;
+  note?: string | null;
+  tags?: string | null;
+  note_attributes?: { name: string; value: string }[];
+  financial_status?: string;
+  phone?: string | null;
+  billing_address?: { phone?: string | null } | null;
+  subtotal_price_set?: { shop_money: Money; presentment_money: Money };
+}
+
+export async function POST(req: NextRequest) {
+  if (!shopifyConfigured || !serviceRoleConfigured) return NextResponse.json({ ok: false }, { status: 503 });
+  const raw = await req.text();
+  const topic = req.headers.get("x-shopify-topic") ?? "";
+  if (!verifyShopifyWebhook(raw, req.headers.get("x-shopify-hmac-sha256"))) {
+    await audit(null, "shopify.webhook.bad_signature", { type: "webhook" }, null, { topic, bytes: raw.length });
+    return NextResponse.json({ ok: false }, { status: 401 });
+  }
+  let body: Record<string, unknown>;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    return NextResponse.json({ ok: false }, { status: 400 });
+  }
+
+  try {
+    let result = "ignored";
+    let ref: string | null = null;
+    if (topic === "orders/paid") {
+      const o = body as unknown as ShopifyOrder;
+      ref = refFromShopifyOrder(o);
+      if (!ref) result = "no_ref";
+      else if (!o.subtotal_price_set) result = "no_amount";
+      else {
+        result = await fulfillApprovedPayment({
+          ref,
+          transId: String(o.id),
+          amountCents: cents(o.subtotal_price_set.shop_money.amount),
+          cardLast4: null,
+          cardBrand: null,
+          phone: o.billing_address?.phone ?? o.phone ?? null,
+          shopify: {
+            currency: o.subtotal_price_set.presentment_money.currency_code,
+            currencyAmountCents: cents(o.subtotal_price_set.presentment_money.amount),
+            usdAmountCents: cents(o.subtotal_price_set.shop_money.amount),
+          },
+        });
+      }
+    } else if (topic === "refunds/create" || topic === "orders/cancelled") {
+      // refunds/create carries order_id; orders/cancelled is the order itself.
+      const shopifyOrderId = String(topic === "refunds/create" ? body.order_id : body.id);
+      const { data: order } = await createAdminClient()
+        .from("orders").select("ref, status").eq("provider", "shopify").eq("provider_order_id", shopifyOrderId).maybeSingle();
+      ref = order?.ref ?? null;
+      // Only a paid order is reversed (an unpaid, cancelled draft never got access).
+      if (!order) result = "unknown_order";
+      else if (order.status !== "approved") result = "not_approved";
+      else {
+        await reverseOrder(order.ref, "refunded", null);
+        result = "refunded";
+      }
+    }
+    await audit(null, "shopify.webhook", { type: "order", id: ref ?? undefined }, null, { topic, result });
+    return NextResponse.json({ ok: true, result });
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+    await audit(null, "shopify.webhook.error", { type: "webhook" }, null, { topic, message: message.slice(0, 300) });
+    return NextResponse.json({ ok: false }, { status: 500 });
+  }
+}

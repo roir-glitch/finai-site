@@ -2,6 +2,7 @@ import { requireStaff } from "@/lib/auth";
 import { PageTitle, Table, td, inputCls } from "@/components/admin/ui";
 import { checkAllPending, checkOrderPayment, markOrder } from "@/lib/admin-actions";
 import { formatUsd } from "@/lib/format";
+import { paidLabel } from "@/lib/fulfillment";
 import { reconcilePendingOrders } from "@/lib/payments";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -58,13 +59,16 @@ export default async function Orders({ searchParams }: { searchParams: Promise<S
               <td className={`${td} min-w-[200px] break-all`}>{o.customer_email}</td>
               <td className={`${td} whitespace-nowrap`}>{o.customer_phone ?? "—"}</td>
               <td className={td}>{(o.bundles as unknown as { name: string } | null)?.name ?? (o.courses as unknown as { title: string } | null)?.title}</td>
-              <td className={td}>{formatUsd(o.amount_cents)}</td>
+              <td className={`${td} whitespace-nowrap`}>
+                {paidLabel(o)}
+                {o.provider === "shopify" && o.status === "approved" && o.currency !== "USD" && <p className="text-[12px] text-muted">= {formatUsd(o.amount_cents)}</p>}
+              </td>
               <td className={td}>
                 <span className={`inline-block rounded-full px-2.5 py-0.5 text-[12px] font-semibold whitespace-nowrap ${st.cls}`}>{st.label}</span>
                 {o.status === "declined" && <p className="mt-1 max-w-[220px] text-[12px] text-[#8a1f1f]">{o.decline_reason ?? "Reason not recorded"}</p>}
                 {o.status === "pending" && <p className="mt-1 max-w-[220px] text-[12px] text-muted">No payment found yet</p>}
               </td>
-              <td className={td}>{o.source}{(o.affiliates as unknown as { name: string } | null)?.name ? ` · ${(o.affiliates as unknown as { name: string }).name}` : ""}</td>
+              <td className={td}>{o.provider === "shopify" ? "Shopify · " : ""}{o.source}{(o.affiliates as unknown as { name: string } | null)?.name ? ` · ${(o.affiliates as unknown as { name: string }).name}` : ""}</td>
               <td className={td}>{o.card_last4 ?? "—"}</td>
               <td className={td}>
                 {o.status === "pending" && (

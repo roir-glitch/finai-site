@@ -9,7 +9,7 @@ import { updateSession } from "@/lib/supabase/middleware";
 // Server-to-server endpoints that carry their own signature (payment webhook,
 // product signal) skip the password; they reject unsigned requests themselves.
 
-const SIGNED_ENDPOINTS = ["/api/authnet/webhook", "/api/product-signal"];
+const SIGNED_ENDPOINTS = ["/api/authnet/webhook", "/api/shopify/webhook", "/api/product-signal"];
 
 const ROBOTS = "noindex, nofollow";
 

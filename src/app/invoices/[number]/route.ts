@@ -12,12 +12,13 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ number
   const supabase = await createClient();
   const { data: inv } = await supabase
     .from("invoices")
-    .select("number, created_at, orders(ref, customer_email, customer_id, amount_cents, card_last4, status, course_ids, bundles(name), courses(title))")
+    .select("number, created_at, orders(*, bundles(name), courses(title))")
     .eq("number", n)
     .maybeSingle();
   const o = inv?.orders as unknown as {
     ref: string; customer_email: string; customer_id: string; amount_cents: number; card_last4: string | null; status: string;
     course_ids: string[]; bundles: { name: string } | null; courses: { title: string } | null;
+    provider?: string; currency?: string; currency_amount_cents?: number | null;
   } | null;
   if (!inv || !o) return new NextResponse("Not found", { status: 404 });
   const { data: titles } = await supabase.from("courses").select("title").in("id", o.course_ids);
@@ -31,7 +32,8 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ number
     customerEmail: o.customer_email,
     customerName: prof?.full_name ?? null,
     items,
-    amountCents: o.amount_cents,
+    amountCents: o.provider === "shopify" && o.currency_amount_cents ? o.currency_amount_cents : o.amount_cents,
+    currency: o.provider === "shopify" ? o.currency ?? "USD" : "USD",
     cardLast4: o.card_last4,
     status: o.status,
   });

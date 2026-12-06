@@ -2,11 +2,15 @@ import { requireStaff } from "@/lib/auth";
 import { ActionForm } from "@/components/admin/ActionForm";
 import { PageTitle, inputCls } from "@/components/admin/ui";
 import { updateBundle } from "@/lib/admin-actions";
+import { extraCurrencies } from "@/lib/shopify";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export default async function Bundles() {
   await requireStaff();
-  const { data: bundles } = await createAdminClient().from("bundles").select("*").order("course_count");
+  const [{ data: bundles }, currencies] = await Promise.all([
+    createAdminClient().from("bundles").select("*").order("course_count"),
+    extraCurrencies(),
+  ]);
   return (
     <>
       <PageTitle title="Bundles." sub="The customer picks the courses at checkout. Checkout link for each bundle: /checkout/?bundle=CODE" />
@@ -23,6 +27,17 @@ export default async function Bundles() {
                 <label className="flex items-center gap-2">Discount %<input name="discount" defaultValue={b.discount_percent ?? ""} placeholder="none" inputMode="numeric" className={`${inputCls} w-20`} /></label>
                 <label className="flex items-center gap-2"><input type="checkbox" name="active" defaultChecked={b.active} />On sale</label>
               </div>
+              {currencies.length > 0 && (
+                <div className="mt-3 flex flex-wrap items-center gap-4 text-[13px]">
+                  <span className="text-muted">Other currencies (Shopify), empty = not offered:</span>
+                  {currencies.map((c) => {
+                    const v = (b.prices as Record<string, number> | null | undefined)?.[c];
+                    return (
+                      <label key={c} className="flex items-center gap-2">{c}<input name={`price_${c}`} defaultValue={v ? (v / 100).toFixed(2) : ""} placeholder="—" className={`${inputCls} w-24`} /></label>
+                    );
+                  })}
+                </div>
+              )}
             </ActionForm>
           </div>
         ))}

@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { startCheckout } from "@/lib/checkout-actions";
+import { formatMoney } from "@/lib/format";
 
 export interface PickableCourse {
   id: string;
@@ -18,10 +19,13 @@ interface Props {
   courses?: PickableCourse[];
   /** Courses already chosen on the payment link by customer service: no picking here. */
   fixedCourses?: boolean;
+  /** Prices the customer can pay in. USD = Authorize.Net; others = Shopify checkout. One entry = no choice shown. */
+  currencies?: { code: string; amountCents: number }[];
 }
 
 /** Collects email + consent (+ bundle picks), then hands off to Authorize.Net's hosted page. */
-export function CheckoutForm({ kind, slug, code, linkToken, pickCount = 0, courses = [], fixedCourses = false }: Props) {
+export function CheckoutForm({ kind, slug, code, linkToken, pickCount = 0, courses = [], fixedCourses = false, currencies = [] }: Props) {
+  const [currency, setCurrency] = useState(currencies[0]?.code ?? "USD");
   const [picked, setPicked] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -54,6 +58,11 @@ export function CheckoutForm({ kind, slug, code, linkToken, pickCount = 0, cours
         return setError("Could not open the payment page. Please refresh this page and try again.");
       }
       if (!r.ok) return setError(r.error);
+      if ("redirectUrl" in r) {
+        setHandoff({ url: r.redirectUrl, token: "" });
+        window.location.assign(r.redirectUrl);
+        return;
+      }
       setHandoff({ url: r.formUrl, token: r.token });
       postToPaymentPage(r.formUrl, r.token);
     });
@@ -127,6 +136,21 @@ export function CheckoutForm({ kind, slug, code, linkToken, pickCount = 0, cours
           </label>
         </div>
 
+        <input type="hidden" name="currency" value={currency} />
+        {currencies.length > 1 && (
+          <fieldset className="rounded-[20px] bg-surface p-6 shadow-[var(--shadow-card)]">
+            <legend className="field-label">Pay in</legend>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {currencies.map((c) => (
+                <label key={c.code} className={`flex cursor-pointer items-center gap-2 rounded-[12px] border px-4 py-2.5 text-[15px] ${currency === c.code ? "border-accent bg-white font-semibold" : "border-line"}`}>
+                  <input type="radio" name="currencyChoice" value={c.code} checked={currency === c.code} onChange={() => setCurrency(c.code)} className="sr-only" />
+                  {c.code} · {formatMoney(c.amountCents, c.code)}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
+
         {error && (
           <p role="alert" className="rounded-[12px] bg-[#fdecec] px-4 py-3 text-[15px] text-[#8a1f1f]">
             {error}
@@ -139,13 +163,13 @@ export function CheckoutForm({ kind, slug, code, linkToken, pickCount = 0, cours
         {handoff && (
           <p className="text-center text-[14px] text-ink-2">
             Taking long?{" "}
-            <button type="button" onClick={() => postToPaymentPage(handoff.url, handoff.token)} className="font-semibold text-link underline">
+            <button type="button" onClick={() => (handoff.token ? postToPaymentPage(handoff.url, handoff.token) : window.location.assign(handoff.url))} className="font-semibold text-link underline">
               Open the payment page
             </button>
           </p>
         )}
         <p className="text-center text-[13px] text-muted">
-          Card details are entered on Authorize.Net&apos;s secure page. We never see or store your card number.
+          Card details are entered on {currency === "USD" ? "Authorize.Net" : "Shopify"}&apos;s secure page. We never see or store your card number.
         </p>
       </form>
 

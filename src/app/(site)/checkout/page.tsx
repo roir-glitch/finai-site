@@ -6,7 +6,7 @@ import { Icon } from "@/components/Icon";
 import { getCourse } from "@/content/courses";
 import { PLAN_TO_BUNDLE } from "@/content/plans";
 import { getBundle, pickableCourses } from "@/lib/catalog-db";
-import { authnetConfigured, serviceRoleConfigured } from "@/lib/env";
+import { authnetConfigured, serviceRoleConfigured, shopifyConfigured } from "@/lib/env";
 import { formatUsd } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Checkout" };
@@ -62,7 +62,20 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
       ) : course ? (
         <CheckoutForm kind="course" slug={course.slug} />
       ) : (
-        <CheckoutForm kind="bundle" code={bundle!.code} pickCount={bundle!.course_count} courses={await pickableCourses()} />
+        <CheckoutForm
+          kind="bundle"
+          code={bundle!.code}
+          pickCount={bundle!.course_count}
+          courses={await pickableCourses()}
+          currencies={[
+            { code: "USD", amountCents: bundle!.price_cents },
+            ...(shopifyConfigured
+              ? Object.entries((bundle!.prices as Record<string, number> | null | undefined) ?? {})
+                  .filter(([c, v]) => c !== "USD" && Number(v) > 0)
+                  .map(([c, v]) => ({ code: c, amountCents: Number(v) }))
+              : []),
+          ]}
+        />
       )}
     </section>
   );

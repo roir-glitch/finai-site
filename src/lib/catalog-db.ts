@@ -24,7 +24,7 @@ export async function getBundle(code: string) {
   if (!serviceRoleConfigured) return null;
   const { data } = await createAdminClient()
     .from("bundles")
-    .select("id, code, name, course_count, price_cents, active")
+    .select("*")
     .eq("code", code)
     .maybeSingle();
   return data && data.active ? data : null;

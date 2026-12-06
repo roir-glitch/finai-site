@@ -5,6 +5,8 @@ import { requireStaff } from "./auth";
 import { grantCourses, reverseOrder } from "./fulfillment";
 import { createAdminClient } from "./supabase/admin";
 import { reconcileOrder, reconcilePendingOrders } from "./payments";
+import { appUrl, shopifyConfigured } from "./env";
+import { extraCurrencies, registerWebhooks } from "./shopify";
 
 // Every back-office write: role + 2FA check (requireStaff) → service-role write → audit_log.
 
@@ -54,9 +56,20 @@ export async function updateBundle(_: AdminState, f: FormData): Promise<AdminSta
   const discount = discountRaw ? Number(discountRaw) : null;
   if (discount !== null && !(Number.isInteger(discount) && discount >= 1 && discount <= 99))
     return { error: "Discount % must be a whole number from 1 to 99, or empty." };
+  // Prices in other currencies (Shopify), from fields price_EUR, price_GBP… Empty = not offered in that currency.
+  const priceFields = [...f.keys()].filter((k) => /^price_[A-Z]{3}$/.test(k));
+  const prices: Record<string, number> = {};
+  for (const k of priceFields) {
+    const v = str(f, k);
+    if (!v) continue;
+    const c = cents(v);
+    if (!(c > 0)) return { error: `${k.slice(6)} price must be a positive number, or empty.` };
+    prices[k.slice(6)] = c;
+  }
   const db = createAdminClient();
   const { data: before } = await db.from("bundles").select("*").eq("id", id).single();
   const after = {
+    ...(priceFields.length ? { prices } : {}),
     name,
     price_cents: price,
     regular_price_cents: regular,
@@ -192,7 +205,11 @@ export async function createStaffLink(_: AdminState, f: FormData): Promise<Admin
   const bundleId = str(f, "bundle");
   const amount = cents(str(f, "amount"));
   const days = Number(str(f, "days"));
-  if (!(amount > 0)) return { error: "Enter an amount in dollars, for example 180." };
+  const currency = (str(f, "currency") || "USD").toUpperCase();
+  if (!(amount > 0)) return { error: "Enter an amount, for example 180." };
+  if (currency !== "USD" && !(shopifyConfigured && (await extraCurrencies()).includes(currency))) {
+    return { error: `${currency} is not enabled. Check Back office › Shopify.` };
+  }
   const db = createAdminClient();
   const { data: b } = await db.from("bundles").select("id, name, code, course_count, active").eq("id", bundleId).maybeSingle();
   if (!b?.active) return { error: "Choose a bundle that is on sale." };
@@ -204,12 +221,31 @@ export async function createStaffLink(_: AdminState, f: FormData): Promise<Admin
     if ((ok?.length ?? 0) !== picked.length) return { error: "One of the ticked courses is not available." };
   }
   const expires_at = [1, 7, 30].includes(days) ? new Date(Date.now() + days * 864e5).toISOString() : null;
-  const row = { bundle_id: b.id, amount_cents: amount, created_by: me.id, expires_at, ...(picked.length ? { course_ids: picked } : {}) };
+  const row = {
+    bundle_id: b.id, amount_cents: amount, created_by: me.id, expires_at,
+    ...(picked.length ? { course_ids: picked } : {}),
+    ...(currency !== "USD" ? { currency } : {}),
+  };
   const { data: link, error } = await db.from("payment_links").insert(row).select("id, token").single();
   if (error || !link) {
     return { error: picked.length ? "Could not create the link. If migration 0006_link_courses.sql has not been run yet, run it first." : "Could not create the link." };
   }
-  await audit(me, "payment_link.create", { type: "payment_link", id: link.id }, null, { bundle: b.name, amount_cents: amount, expires_at, course_ids: picked });
+  await audit(me, "payment_link.create", { type: "payment_link", id: link.id }, null, { bundle: b.name, amount_cents: amount, currency, expires_at, course_ids: picked });
   revalidatePath("/admin/links/");
   return { ok: true, message: "Link created. Copy it from the list below." };
+}
+
+// ───────────── Shopify ─────────────
+
+/** Creates the payment and refund webhooks on our Shopify store (safe to press again). */
+export async function connectShopifyWebhooks(): Promise<AdminState> {
+  const me = await requireStaff({ admin: true });
+  if (!shopifyConfigured) return { error: "Shopify is not connected: add the three SHOPIFY_ settings in Vercel first." };
+  try {
+    const done = await registerWebhooks(`${appUrl()}/api/shopify/webhook/`);
+    await audit(me, "shopify.webhooks", { type: "shopify" }, null, { done });
+    return { ok: true, message: done.join(" · ") };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message.slice(0, 300) : "Could not reach Shopify." };
+  }
 }

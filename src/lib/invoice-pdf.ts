@@ -1,7 +1,7 @@
 import "server-only";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { company } from "@/content/site";
-import { formatUsd } from "./format";
+import { formatMoney } from "./format";
 
 export interface InvoiceData {
   number: number;
@@ -11,6 +11,8 @@ export interface InvoiceData {
   customerName: string | null;
   items: string[];
   amountCents: number;
+  /** Currency of amountCents (USD for Authorize.Net; the paid currency for Shopify). */
+  currency?: string;
   cardLast4: string | null;
   status: string;
 }
@@ -42,11 +44,11 @@ export async function renderInvoicePdf(d: InvoiceData): Promise<Uint8Array> {
   page.drawLine({ start: { x: 50, y }, end: { x: 545, y }, thickness: 0.5, color: muted }); y -= 18;
   for (const [i, item] of d.items.entries()) {
     text(item.length > 70 ? `${item.slice(0, 67)}…` : item, 50);
-    if (i === 0) text(formatUsd(d.amountCents), 460);
+    if (i === 0) text(formatMoney(d.amountCents, d.currency ?? "USD"), 460);
     y -= 16;
   }
   y -= 8; page.drawLine({ start: { x: 50, y }, end: { x: 545, y }, thickness: 0.5, color: muted }); y -= 22;
-  text("Total", 380, 12, bold); text(formatUsd(d.amountCents), 460, 12, bold); y -= 30;
+  text("Total", 380, 12, bold); text(formatMoney(d.amountCents, d.currency ?? "USD"), 460, 12, bold); y -= 30;
   if (d.cardLast4) { text(`Paid by card ending ${d.cardLast4}`, 50, 10, reg, muted); y -= 14; }
   text("180-day money-back guarantee. Questions: " + company.email, 50, 9, reg, muted);
   return pdf.save();

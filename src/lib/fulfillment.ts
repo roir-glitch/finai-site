@@ -2,7 +2,7 @@ import "server-only";
 import { audit } from "./audit";
 import { sendEmail } from "./email";
 import { appUrl } from "./env";
-import { formatUsd } from "./format";
+import { formatMoney, formatUsd } from "./format";
 import { createAdminClient } from "./supabase/admin";
 
 // One idempotent job after an approved payment (docs/SPEC.md §4).
@@ -16,6 +16,15 @@ export interface ApprovedPayment {
   cardLast4: string | null;
   cardBrand: string | null;
   phone: string | null;
+  /** Shopify payments (other currencies): what the customer paid, and Shopify's USD (shop currency) amount. */
+  shopify?: { currency: string; currencyAmountCents: number; usdAmountCents: number };
+}
+
+/** What the customer actually paid, for emails: "$250" or "€230". */
+export function paidLabel(order: { provider?: string | null; currency?: string | null; currency_amount_cents?: number | null; amount_cents: number }): string {
+  return order.provider === "shopify" && order.currency_amount_cents
+    ? formatMoney(order.currency_amount_cents, order.currency ?? "USD")
+    : formatUsd(order.amount_cents);
 }
 
 export type FulfillResult = "fulfilled" | "already_done" | "unknown_order" | "amount_mismatch";
@@ -51,10 +60,16 @@ export async function fulfillApprovedPayment(p: ApprovedPayment): Promise<Fulfil
   if (!order) return "unknown_order";
   // "declined" too: the customer may retry on the payment page after a decline and then pay.
   if (order.status !== "pending" && order.status !== "declined") return "already_done";
-  if (order.amount_cents !== p.amountCents) {
+  const isShopify = order.provider === "shopify";
+  const amountOk = isShopify
+    ? Boolean(p.shopify) && p.shopify!.currency === order.currency && p.shopify!.currencyAmountCents === order.currency_amount_cents
+    : order.amount_cents === p.amountCents;
+  if (!amountOk) {
     await audit(null, "payment.amount_mismatch", { type: "order", id: order.id }, { expected: order.amount_cents }, { got: p.amountCents, transId: p.transId });
     await sendEmail(process.env.ADMIN_ALERT_EMAIL || "support@finaisolutions.co", "admin_alert", `Amount mismatch on order ${p.ref}`,
-      `Expected ${formatUsd(order.amount_cents)}, Authorize.Net reported ${formatUsd(p.amountCents)} (transaction ${p.transId}). Not fulfilled.`);
+      isShopify
+        ? `Expected ${formatMoney(order.currency_amount_cents ?? 0, order.currency)}, Shopify reported ${formatMoney(p.shopify?.currencyAmountCents ?? 0, p.shopify?.currency ?? order.currency)} (Shopify order ${p.transId}). Not fulfilled.`
+        : `Expected ${formatUsd(order.amount_cents)}, Authorize.Net reported ${formatUsd(p.amountCents)} (transaction ${p.transId}). Not fulfilled.`);
     return "amount_mismatch";
   }
 
@@ -64,7 +79,9 @@ export async function fulfillApprovedPayment(p: ApprovedPayment): Promise<Fulfil
     .update({
       status: "approved",
       customer_id: customerId,
-      authnet_transaction_id: p.transId,
+      ...(isShopify
+        ? { provider_order_id: p.transId, amount_cents: p.shopify!.usdAmountCents }
+        : { authnet_transaction_id: p.transId }),
       card_last4: p.cardLast4,
       card_brand: p.cardBrand,
       customer_phone: order.customer_phone ?? p.phone,
@@ -85,7 +102,7 @@ export async function fulfillApprovedPayment(p: ApprovedPayment): Promise<Fulfil
   const { data: courses } = await db.from("courses").select("title").in("id", order.course_ids);
   const list = (courses ?? []).map((c) => `• ${c.title}`).join("\n");
   await sendEmail(order.customer_email, "purchase_confirmation", `Your FINAI order ${p.ref} – invoice #${invoice?.number ?? ""}`,
-    `Thank you for your purchase.\n\nOrder: ${p.ref}\nInvoice: #${invoice?.number ?? ""} (download: ${appUrl()}/invoices/${invoice?.number ?? ""})\nAmount: ${formatUsd(p.amountCents)}\nCard: •••• ${p.cardLast4 ?? ""}\n\nCourses:\n${list}`);
+    `Thank you for your purchase.\n\nOrder: ${p.ref}\nInvoice: #${invoice?.number ?? ""} (download: ${appUrl()}/invoices/${invoice?.number ?? ""})\nAmount: ${paidLabel(order)}\n${isShopify ? "Paid by card at checkout" : `Card: •••• ${p.cardLast4 ?? ""}`}\n\nCourses:\n${list}`);
   await sendEmail(order.customer_email, "access_ready", "Your courses are ready",
     `Your courses are ready in your personal area:\n${list}\n\nSign in here with this email address: ${appUrl()}/account/login/\nWe will email you a one-time sign-in link – no password needed.`);
 
@@ -94,7 +111,7 @@ export async function fulfillApprovedPayment(p: ApprovedPayment): Promise<Fulfil
     const { data: affProfile } = aff ? await db.from("profiles").select("email").eq("id", aff.user_id).maybeSingle() : { data: null };
     if (affProfile?.email) {
       await sendEmail(affProfile.email, "affiliate_new_transaction", "New approved transaction from your link",
-        `A payment of ${formatUsd(p.amountCents)} through your link was approved (order ${p.ref}).`);
+        `A payment of ${paidLabel(order)} through your link was approved (order ${p.ref}).`);
     }
   }
   await audit(null, "order.approved", { type: "order", id: order.id }, null, { ref: p.ref, transId: p.transId });
@@ -110,9 +127,9 @@ export async function reverseOrder(ref: string, newStatus: "refunded" | "chargeb
   await db.from("entitlements").update({ revoked_at: new Date().toISOString() }).eq("order_id", order.id).is("revoked_at", null);
   if (newStatus === "refunded") {
     await sendEmail(order.customer_email, "refund_confirmation", `Refund for order ${ref}`,
-      `Your refund of ${formatUsd(order.amount_cents)} for order ${ref} has been processed.`);
+      `Your refund of ${paidLabel(order)} for order ${ref} has been processed.`);
   }
   await sendEmail(process.env.ADMIN_ALERT_EMAIL || "support@finaisolutions.co", "admin_alert", `Order ${ref} ${newStatus}`,
-    `Order ${ref} (${formatUsd(order.amount_cents)}, ${order.customer_email}) was marked ${newStatus}. Access revoked.`);
+    `Order ${ref} (${paidLabel(order)}, ${order.customer_email}) was marked ${newStatus}. Access revoked.`);
   await audit(actor, `order.${newStatus}`, { type: "order", id: order.id }, { status: order.status }, { status: newStatus });
 }

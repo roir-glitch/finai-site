@@ -5,7 +5,8 @@ import { createStaffLink } from "@/lib/admin-actions";
 import { requireStaff } from "@/lib/auth";
 import { pickableCourses } from "@/lib/catalog-db";
 import { appUrl } from "@/lib/env";
-import { formatUsd } from "@/lib/format";
+import { formatMoney, formatUsd } from "@/lib/format";
+import { extraCurrencies } from "@/lib/shopify";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +14,7 @@ export const dynamic = "force-dynamic";
 export default async function StaffLinks() {
   await requireStaff();
   const db = createAdminClient();
-  const [{ data: bundles }, { data: links }, courses] = await Promise.all([
+  const [{ data: bundles }, { data: links }, courses, currencies] = await Promise.all([
     db.from("bundles").select("id, name, price_cents, course_count").eq("active", true).order("course_count"),
     db
       .from("payment_links")
@@ -22,6 +23,7 @@ export default async function StaffLinks() {
       .order("created_at", { ascending: false })
       .limit(100),
     pickableCourses(),
+    extraCurrencies(),
   ]);
   const title = new Map(courses.map((c) => [c.id, c.title]));
   const groups = [...new Set(courses.map((c) => c.categoryName))];
@@ -42,7 +44,14 @@ export default async function StaffLinks() {
               ))}
             </select>
           </label>
-          <label className="flex items-center gap-2">Amount $<input name="amount" required inputMode="decimal" placeholder="180" className={`${inputCls} w-28`} /></label>
+          <label className="flex items-center gap-2">
+            Amount
+            <input name="amount" required inputMode="decimal" placeholder="180" className={`${inputCls} w-28`} />
+            <select name="currency" defaultValue="USD" className={`${inputCls} w-24`} aria-label="Currency">
+              <option value="USD">USD</option>
+              {currencies.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </label>
           <label className="flex items-center gap-2">
             Valid for
             <select name="days" defaultValue="7" className={`${inputCls} w-32`}>
@@ -75,7 +84,7 @@ export default async function StaffLinks() {
                 <td className={td}>{(l.profiles as unknown as { email: string } | null)?.email ?? "—"}</td>
                 <td className={td}>{(l.bundles as unknown as { name: string } | null)?.name ?? "—"}</td>
                 <td className={`${td} text-[13px]`}>{((l.course_ids as string[] | null | undefined) ?? []).map((id) => title.get(id) ?? "?").join(", ") || "Customer picks"}</td>
-                <td className={td}>{formatUsd(l.amount_cents)}</td>
+                <td className={td}>{formatMoney(l.amount_cents, l.currency ?? "USD")}</td>
                 <td className={td}>{expired ? "Expired" : l.expires_at ? new Date(l.expires_at).toLocaleDateString("en-GB", { timeZone: "Asia/Jerusalem" }) : "Never"}</td>
                 <td className={td}>{!expired && <CopyButton text={`${base}/pay/${l.token}/`} label="Copy link" />}</td>
               </tr>

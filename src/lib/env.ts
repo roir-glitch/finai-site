@@ -11,6 +11,11 @@ export const authnetConfigured = Boolean(
   process.env.AUTHORIZENET_API_LOGIN_ID && process.env.AUTHORIZENET_TRANSACTION_KEY,
 );
 
+/** Shopify flow (other currencies). Off until all three are set in Vercel. */
+export const shopifyConfigured = Boolean(
+  process.env.SHOPIFY_STORE_DOMAIN && process.env.SHOPIFY_CLIENT_ID && process.env.SHOPIFY_CLIENT_SECRET,
+);
+
 export function appUrl(): string {
   const raw = process.env.APP_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000");
   return raw.replace(/\/+$/, "");
