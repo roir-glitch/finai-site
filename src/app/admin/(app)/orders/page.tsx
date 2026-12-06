@@ -74,14 +74,14 @@ export default async function Orders({ searchParams }: { searchParams: Promise<S
                   </form>
                 )}
                 {o.status === "approved" && (
-                  <form action={markOrder} className="flex items-center gap-2">
+                  <form action={markOrder} className="flex flex-col items-start gap-1.5">
                     <input type="hidden" name="ref" value={o.ref} />
-                    <select name="status" required defaultValue="" className={`${inputCls} h-8 text-[12px]`}>
+                    <select name="status" required defaultValue="" className={`${inputCls} h-8 w-[150px] text-[12px]`}>
                       <option value="" disabled>Change status…</option>
                       <option value="refunded">Refunded</option>
                       <option value="chargeback">Chargeback</option>
                     </select>
-                    <button className="btn btn-secondary btn-sm">Update</button>
+                    <button className="btn btn-primary btn-sm">Update</button>
                   </form>
                 )}
               </td>
