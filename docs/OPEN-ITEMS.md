@@ -36,4 +36,4 @@ Things the build needs but that are not decided or not verified. Add to this lis
 | 30 | Run supabase/migrations/0005_bundle_discount.sql (price before discount + discount % per bundle, editable in Back office › Bundles; decided 2026-12-03) | Afik | Done |
 | 31 | Went live 2026-12-03 on Vercel Hobby: finaisolutions.co + pay + www (308 to apex), live Authorize.Net keys, webhook Active. Verified with a real $250 purchase: webhook signature OK, order fulfilled, void picked up as refunded. Old Transaction/Signature keys still valid; disable them in Authorize.Net once nothing else uses them | Afik | Done |
 | 32 | Run supabase/migrations/0006_link_courses.sql (customer service picks the exact courses on a payment link; decided 2026-12-04) | Afik | Done |
-| 33 | Run supabase/migrations/0007_decline_reason.sql (decline reason in Orders; decided 2026-12-06) | Afik | Open |
+| 33 | Run supabase/migrations/0007_decline_reason.sql (decline reason in Orders; decided 2026-12-06) | Afik | Done |
