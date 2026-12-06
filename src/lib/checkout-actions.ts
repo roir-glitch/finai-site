@@ -14,6 +14,9 @@ export async function startCheckout(form: FormData): Promise<StartResult> {
   if (!serviceRoleConfigured || !authnetConfigured) return { ok: false, error: "Payments are not connected yet." };
   const email = String(form.get("email") ?? "").trim().toLowerCase();
   if (!EMAIL.test(email) || email.length > 254) return { ok: false, error: "Please enter a valid email address." };
+  const phone = String(form.get("phone") ?? "").trim();
+  const digits = phone.replace(/\D/g, "");
+  if (!/^[+\d\s().-]+$/.test(phone) || digits.length < 7 || digits.length > 15) return { ok: false, error: "Please enter a valid phone number." };
   if (form.get("terms") !== "on") return { ok: false, error: "Please accept the Terms, Privacy Policy and Refund Policy." };
   const marketing = form.get("marketing") === "on";
   const kind = String(form.get("kind") ?? "");
@@ -58,6 +61,7 @@ export async function startCheckout(form: FormData): Promise<StartResult> {
     .from("orders")
     .insert({
       customer_email: email,
+      customer_phone: phone,
       source: link ? "payment_link" : "site",
       affiliate_id: link?.affiliate_id ?? null,
       link_id: link?.id ?? null,

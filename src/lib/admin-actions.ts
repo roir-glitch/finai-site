@@ -4,7 +4,7 @@ import { audit } from "./audit";
 import { requireStaff } from "./auth";
 import { grantCourses, reverseOrder } from "./fulfillment";
 import { createAdminClient } from "./supabase/admin";
-import { reconcileOrder } from "./payments";
+import { reconcileOrder, reconcilePendingOrders } from "./payments";
 
 // Every back-office write: role + 2FA check (requireStaff) → service-role write → audit_log.
 
@@ -150,6 +150,14 @@ export async function markOrder(f: FormData) {
 }
 
 /** Asks Authorize.Net whether a pending order was paid, and fulfills it if so. */
+/** "Check all pending" button: one Authorize.Net listing for every pending order of the last 3 days. */
+export async function checkAllPending(): Promise<void> {
+  const me = await requireStaff();
+  const result = await reconcilePendingOrders();
+  await audit(me, "order.check_all_pending", { type: "orders" }, null, result);
+  revalidatePath("/admin/orders/");
+}
+
 export async function checkOrderPayment(f: FormData) {
   const me = await requireStaff();
   const ref = str(f, "ref");

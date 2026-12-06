@@ -17,6 +17,17 @@ describe("findTransactionIdByInvoice", () => {
     expect(Object.keys(sent.getUnsettledTransactionListRequest)).toEqual(["merchantAuthentication", "sorting", "paging"]);
   });
 
+  it("prefers the approved attempt when the customer retried after a decline", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      reply({ messages: ok, transactions: [
+        { transId: "9", invoiceNumber: "REF", transactionStatus: "declined" },
+        { transId: "8", invoiceNumber: "REF", transactionStatus: "capturedPendingSettlement" },
+      ] }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(findTransactionIdByInvoice("REF")).resolves.toBe("8");
+  });
+
   it("falls back to recently settled batches", async () => {
     const fetchMock = vi
       .fn()

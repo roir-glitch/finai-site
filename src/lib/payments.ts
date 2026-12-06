@@ -1,6 +1,6 @@
 import "server-only";
 import { audit } from "./audit";
-import { findTransactionIdByInvoice, getTransactionDetails, type TransactionDetails } from "./authnet";
+import { bestTransactionId, findTransactionIdByInvoice, getTransactionDetails, recentTransactionsByInvoice, type TransactionDetails } from "./authnet";
 import { authnetConfigured, serviceRoleConfigured } from "./env";
 import { fulfillApprovedPayment, reverseOrder } from "./fulfillment";
 import { createAdminClient } from "./supabase/admin";
@@ -25,7 +25,19 @@ export async function applyCaptured(t: TransactionDetails): Promise<string> {
     });
   }
   if (t.responseCode === 2 || t.responseCode === 3) {
-    await createAdminClient().from("orders").update({ status: "declined" }).eq("ref", ref).eq("status", "pending");
+    const db = createAdminClient();
+    const { data: changed } = await db.from("orders").update({ status: "declined", updated_at: new Date().toISOString() })
+      .eq("ref", ref).in("status", ["pending", "declined"]).select("id, customer_phone").maybeSingle();
+    if (changed) {
+      // Separate write: before migration 0007 decline_reason does not exist, and the status above must still be saved.
+      const reason = t.responseReasonDescription ? `${t.responseReasonDescription}${t.responseReasonCode ? ` (code ${t.responseReasonCode})` : ""}` : null;
+      const last4 = (t.payment?.creditCard?.cardNumber ?? "").replace(/\D/g, "").slice(-4) || null;
+      await db.from("orders").update({
+        decline_reason: reason,
+        ...(last4 ? { card_last4: last4 } : {}),
+        ...(!changed.customer_phone && t.billTo?.phoneNumber ? { customer_phone: t.billTo.phoneNumber } : {}),
+      }).eq("id", changed.id);
+    }
     return "declined";
   }
   return "held"; // 4 = held for review: leave pending
@@ -69,4 +81,39 @@ export async function reconcileOrder(ref: string, { force = false } = {}): Promi
     await audit(null, "authnet.reconcile.error", { type: "order", id: order.id }, null, { ref, message: message.slice(0, 300) });
     return "error";
   }
+}
+
+/**
+ * Checks every pending order of the last 3 days against Authorize.Net with one listing:
+ * paid → approved and fulfilled; declined → declined with the bank's reason; nothing → stays pending
+ * (the customer opened the payment page and left without paying).
+ */
+export async function reconcilePendingOrders(): Promise<{ checked: number; approved: number; declined: number; notPaid: number }> {
+  const out = { checked: 0, approved: 0, declined: 0, notPaid: 0 };
+  if (!authnetConfigured || !serviceRoleConfigured) return out;
+  const db = createAdminClient();
+  const since = new Date(Date.now() - 3 * 24 * 3600 * 1000).toISOString();
+  const { data: pending } = await db.from("orders").select("ref").eq("status", "pending").gte("created_at", since).limit(300);
+  if (!pending?.length) return out;
+  const byRef = await recentTransactionsByInvoice(3);
+  const found: string[] = [];
+  for (const { ref } of pending) {
+    out.checked++;
+    const transId = bestTransactionId(byRef.get(ref));
+    if (transId) found.push(transId);
+    else out.notPaid++;
+  }
+  for (let i = 0; i < found.length; i += 5) {
+    await Promise.all(found.slice(i, i + 5).map(async (transId) => {
+      try {
+        const result = await applyCaptured(await getTransactionDetails(transId));
+        if (result === "fulfilled") out.approved++;
+        else if (result === "declined") out.declined++;
+      } catch {
+        // one failing order must not stop the others; it stays pending and is checked next time
+      }
+    }));
+  }
+  await audit(null, "authnet.reconciled_pending", { type: "orders" }, null, out);
+  return out;
 }

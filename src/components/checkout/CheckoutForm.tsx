@@ -109,6 +109,11 @@ export function CheckoutForm({ kind, slug, code, linkToken, pickCount = 0, cours
           <p className="mt-1 text-[13px] text-muted">Your courses and invoice are sent here. This is also how you sign in.</p>
           <input id="email" name="email" type="email" required autoComplete="email" placeholder="you@example.com" className="field mt-3" />
 
+          <label htmlFor="phone" className="field-label mt-5 block">
+            Phone number
+          </label>
+          <input id="phone" name="phone" type="tel" required autoComplete="tel" placeholder="+1 555 123 4567" className="field mt-3" />
+
           <label className="mt-5 flex items-start gap-3 text-[14px] leading-normal text-ink-2">
             <input type="checkbox" name="terms" required className="check" />
             <span>

@@ -79,6 +79,8 @@ export interface TransactionDetails {
   transId: string;
   refTransId?: string;
   responseCode: number; // 1 approved, 2 declined, 3 error, 4 held for review
+  responseReasonCode?: number;
+  responseReasonDescription?: string;
   transactionType: string;
   transactionStatus: string;
   authAmount?: number;
@@ -116,41 +118,69 @@ export function verifyWebhookSignature(rawBody: string, header: string | null): 
   });
 }
 
-interface ListedTransaction {
+export interface ListedTransaction {
   transId: string;
   invoiceNumber?: string;
   transactionStatus?: string;
   submitTimeUTC?: string;
 }
 
-/**
- * Finds the transaction Authorize.Net created for one of our orders (invoiceNumber = order ref).
- * Looks at unsettled transactions first, then at batches settled in the last 3 days.
- * Needs the Transaction Details API enabled on the Authorize.Net account.
- */
-export async function findTransactionIdByInvoice(ref: string): Promise<string | null> {
-  const sorting = { orderBy: "submitTimeUTC", orderDescending: "true" };
+const FAILED = new Set(["declined", "generalError", "communicationError", "failedReview"]);
+
+/** Best transaction for one order: an approved one if there is any, otherwise the latest attempt. */
+function pick(list: ListedTransaction[] | undefined): string | null {
+  if (!list?.length) return null;
+  return (list.find((t) => !FAILED.has(t.transactionStatus ?? "")) ?? list[0]).transId;
+}
+
+async function listUnsettled(): Promise<ListedTransaction[]> {
   const unsettled = await call<{ transactions?: ListedTransaction[]; messages: Messages }>({
-    getUnsettledTransactionListRequest: { merchantAuthentication: auth(), sorting, paging: { limit: "1000", offset: "1" } },
+    getUnsettledTransactionListRequest: { merchantAuthentication: auth(), sorting: SORT, paging: { limit: "1000", offset: "1" } },
   });
   if (unsettled.messages.resultCode !== "Ok") {
     throw new Error(`Authorize.Net list: ${unsettled.messages.message.map((m) => `${m.code} ${m.text}`).join("; ")}`);
   }
-  const hit = (unsettled.transactions ?? []).find((x) => x.invoiceNumber === ref);
-  if (hit) return hit.transId;
+  return unsettled.transactions ?? [];
+}
 
+async function listSettled(days: number): Promise<ListedTransaction[]> {
   const now = new Date();
-  const from = new Date(now.getTime() - 3 * 24 * 3600 * 1000);
+  const from = new Date(now.getTime() - days * 24 * 3600 * 1000);
   const fmt = (d: Date) => d.toISOString().slice(0, 19) + "Z";
   const batches = await call<{ batchList?: { batchId: string }[]; messages: Messages }>({
     getSettledBatchListRequest: { merchantAuthentication: auth(), includeStatistics: "false", firstSettlementDate: fmt(from), lastSettlementDate: fmt(now) },
   });
+  const all: ListedTransaction[] = [];
   for (const b of batches.batchList ?? []) {
     const list = await call<{ transactions?: ListedTransaction[]; messages: Messages }>({
-      getTransactionListRequest: { merchantAuthentication: auth(), batchId: b.batchId, sorting, paging: { limit: "1000", offset: "1" } },
+      getTransactionListRequest: { merchantAuthentication: auth(), batchId: b.batchId, sorting: SORT, paging: { limit: "1000", offset: "1" } },
     });
-    const found = (list.transactions ?? []).find((x) => x.invoiceNumber === ref);
-    if (found) return found.transId;
+    all.push(...(list.transactions ?? []));
   }
-  return null;
+  return all;
+}
+
+const SORT = { orderBy: "submitTimeUTC", orderDescending: "true" };
+
+/**
+ * Transactions of the last `days` days (unsettled + settled), grouped by invoiceNumber (= order ref),
+ * newest first. One listing serves any number of orders.
+ */
+export async function recentTransactionsByInvoice(days = 3): Promise<Map<string, ListedTransaction[]>> {
+  const byRef = new Map<string, ListedTransaction[]>();
+  for (const t of [...(await listUnsettled()), ...(await listSettled(days))]) {
+    if (t.invoiceNumber) byRef.set(t.invoiceNumber, [...(byRef.get(t.invoiceNumber) ?? []), t]);
+  }
+  return byRef;
+}
+
+/** Finds the transaction Authorize.Net created for one of our orders (invoiceNumber = order ref). */
+export async function findTransactionIdByInvoice(ref: string): Promise<string | null> {
+  const hit = pick((await listUnsettled()).filter((t) => t.invoiceNumber === ref));
+  if (hit) return hit;
+  return pick((await listSettled(3)).filter((t) => t.invoiceNumber === ref));
+}
+
+export function bestTransactionId(list: ListedTransaction[] | undefined): string | null {
+  return pick(list);
 }

@@ -49,7 +49,8 @@ export async function fulfillApprovedPayment(p: ApprovedPayment): Promise<Fulfil
   const db = createAdminClient();
   const { data: order } = await db.from("orders").select("*").eq("ref", p.ref).maybeSingle();
   if (!order) return "unknown_order";
-  if (order.status !== "pending") return "already_done";
+  // "declined" too: the customer may retry on the payment page after a decline and then pay.
+  if (order.status !== "pending" && order.status !== "declined") return "already_done";
   if (order.amount_cents !== p.amountCents) {
     await audit(null, "payment.amount_mismatch", { type: "order", id: order.id }, { expected: order.amount_cents }, { got: p.amountCents, transId: p.transId });
     await sendEmail(process.env.ADMIN_ALERT_EMAIL || "support@finaisolutions.co", "admin_alert", `Amount mismatch on order ${p.ref}`,
@@ -70,7 +71,7 @@ export async function fulfillApprovedPayment(p: ApprovedPayment): Promise<Fulfil
       updated_at: new Date().toISOString(),
     })
     .eq("id", order.id)
-    .eq("status", "pending")
+    .in("status", ["pending", "declined"])
     .select("id")
     .maybeSingle();
   if (!won) return "already_done";
