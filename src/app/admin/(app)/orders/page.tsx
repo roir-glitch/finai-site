@@ -55,7 +55,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<S
             <tr key={o.ref}>
               <td className={td}>{new Date(o.created_at).toLocaleString("en-GB", { timeZone: "Asia/Jerusalem" })}</td>
               <td className={`${td} font-mono text-[12px]`}>{o.ref}</td>
-              <td className={`${td} break-all`}>{o.customer_email}</td>
+              <td className={`${td} min-w-[200px] break-all`}>{o.customer_email}</td>
               <td className={`${td} whitespace-nowrap`}>{o.customer_phone ?? "—"}</td>
               <td className={td}>{(o.bundles as unknown as { name: string } | null)?.name ?? (o.courses as unknown as { title: string } | null)?.title}</td>
               <td className={td}>{formatUsd(o.amount_cents)}</td>
