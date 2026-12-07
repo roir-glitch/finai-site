@@ -152,10 +152,16 @@ export function refFromShopifyOrder(o: {
 }
 
 /** Currencies besides USD that the Shopify store accepts (empty when Shopify is not connected or not reachable). */
+let currenciesCache: { at: number; list: string[] } | null = null;
+const CURRENCIES_TTL_MS = 5 * 60 * 1000; // markets rarely change; saves a Shopify round trip per page
+
 export async function extraCurrencies(): Promise<string[]> {
   if (!(process.env.SHOPIFY_STORE_DOMAIN && process.env.SHOPIFY_CLIENT_ID && process.env.SHOPIFY_CLIENT_SECRET)) return [];
+  if (currenciesCache && Date.now() - currenciesCache.at < CURRENCIES_TTL_MS) return currenciesCache.list;
   try {
-    return (await shopInfo()).enabledPresentmentCurrencies.filter((c) => c !== "USD").sort();
+    const list = (await shopInfo()).enabledPresentmentCurrencies.filter((c) => c !== "USD").sort();
+    currenciesCache = { at: Date.now(), list };
+    return list;
   } catch {
     return [];
   }
