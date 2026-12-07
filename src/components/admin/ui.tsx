@@ -10,13 +10,13 @@ export function PageTitle({ title, sub }: { title: string; sub?: string }) {
   );
 }
 
-export function Table({ head, children, min = 720 }: { head: string[]; children: React.ReactNode; min?: number }) {
+export function Table({ head, children, min = 720, dense = false }: { head: string[]; children: React.ReactNode; min?: number; dense?: boolean }) {
   return (
     <div className="overflow-x-auto rounded-[20px] bg-surface">
-      <table className="w-full border-collapse text-[14px]" style={{ minWidth: min }}>
+      <table className={`w-full border-collapse ${dense ? "text-[13px]" : "text-[14px]"}`} style={{ minWidth: min }}>
         <thead>
           <tr className="text-left text-[12px] text-muted">
-            {head.map((h) => <th key={h} scope="col" className="px-4 py-3 font-medium">{h}</th>)}
+            {head.map((h) => <th key={h} scope="col" className={`${dense ? "px-2.5" : "px-4"} py-3 font-medium`}>{h}</th>)}
           </tr>
         </thead>
         <tbody>{children}</tbody>
@@ -26,3 +26,5 @@ export function Table({ head, children, min = 720 }: { head: string[]; children:
 }
 
 export const td = "border-t border-line-2 px-4 py-3 align-top";
+/** Cell for a dense table (many columns, e.g. Orders). */
+export const tdDense = "border-t border-line-2 px-2.5 py-3 align-top";

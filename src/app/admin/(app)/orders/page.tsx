@@ -1,5 +1,5 @@
 import { requireStaff } from "@/lib/auth";
-import { PageTitle, Table, td, inputCls } from "@/components/admin/ui";
+import { PageTitle, Table, tdDense as td, inputCls } from "@/components/admin/ui";
 import { checkAllPending, checkOrderPayment, markOrder } from "@/lib/admin-actions";
 import { formatUsd } from "@/lib/format";
 import { paidLabel } from "@/lib/fulfillment";
@@ -57,14 +57,14 @@ export default async function Orders({ searchParams }: { searchParams: Promise<S
           <form action={checkAllPending}><button className="btn btn-secondary btn-sm">Check unpaid orders now</button></form>
         </div>
       </div>
-      <Table head={["Date", "Ref", "Customer", "Phone", "Item", "Amount", "Status", "Processor", "Source", "Partner", "Card", "Action"]} min={1150}>
+      <Table head={["Date", "Ref", "Customer", "Phone", "Item", "Amount", "Status", "Processor", "Source", "Partner", "Card", "Action"]} min={1100} dense>
         {(orders ?? []).map((o) => {
           const st = STATUS[o.status] ?? { label: o.status, cls: "" };
           return (
             <tr key={o.ref}>
               <td className={td}>{new Date(o.created_at).toLocaleString("en-GB", { timeZone: "Asia/Jerusalem" })}</td>
               <td className={`${td} font-mono text-[12px]`}>{o.ref}</td>
-              <td className={`${td} min-w-[170px] break-all`}>{o.customer_email}</td>
+              <td className={`${td} min-w-[150px] break-all`}>{o.customer_email}</td>
               <td className={`${td} whitespace-nowrap`}>{o.customer_phone ?? "—"}</td>
               <td className={td}>{(o.bundles as unknown as { name: string } | null)?.name ?? (o.courses as unknown as { title: string } | null)?.title}</td>
               <td className={`${td} whitespace-nowrap`}>
