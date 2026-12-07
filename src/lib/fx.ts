@@ -30,11 +30,13 @@ export async function usdRates(): Promise<UsdRates | null> {
   }
 }
 
-/** USD cents → cents in another currency, rounded to the cent. Null when no rate is known. */
+/** USD cents → cents in another currency, rounded to the nearest whole unit (Afik, 2026-12-07:
+ * e.g. €231.46 → €231). Null when no rate is known. */
 export function convertUsdCents(usdCents: number, currency: string, fx: UsdRates | null): number | null {
   const r = fx?.rates[currency];
   if (!r || !(usdCents > 0)) return null;
-  return Math.round(usdCents * r);
+  const whole = Math.round((usdCents * r) / 100);
+  return whole > 0 ? whole * 100 : null;
 }
 
 /** Price of a bundle in a currency other than USD: the hand-set price, else today's conversion. */

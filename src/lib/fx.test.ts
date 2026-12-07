@@ -13,15 +13,15 @@ describe("fx", () => {
     expect(fx.rates.GBP).toBeCloseTo(0.75);
     expect(fx.rates.CAD).toBeCloseTo(1.4);
   });
-  it("converts USD cents and rounds to the cent", () => {
-    expect(convertUsdCents(25000, "GBP", fx)).toBe(18750);
-    expect(convertUsdCents(25000, "EUR", fx)).toBe(20833);
+  it("converts USD cents and rounds to the nearest whole unit", () => {
+    expect(convertUsdCents(25000, "GBP", fx)).toBe(18800); // 187.50 → 188
+    expect(convertUsdCents(25000, "EUR", fx)).toBe(20800); // 208.33 → 208
     expect(convertUsdCents(25000, "AUD", fx)).toBeNull();
     expect(convertUsdCents(25000, "GBP", null)).toBeNull();
   });
   it("prefers a hand-set price", () => {
     expect(bundlePriceIn({ price_cents: 25000, prices: { GBP: 19900 } }, "GBP", fx)).toBe(19900);
-    expect(bundlePriceIn({ price_cents: 25000, prices: {} }, "GBP", fx)).toBe(18750);
+    expect(bundlePriceIn({ price_cents: 25000, prices: {} }, "GBP", fx)).toBe(18800);
   });
   it("rejects a feed without a USD rate", () => {
     expect(parseEcbDaily("<Cube time='2026-12-07'><Cube currency='GBP' rate='0.9'/></Cube>")).toBeNull();
