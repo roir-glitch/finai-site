@@ -68,7 +68,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<S
                 {o.status === "declined" && <p className="mt-1 max-w-[220px] text-[12px] text-[#8a1f1f]">{o.decline_reason ?? "Reason not recorded"}</p>}
                 {o.status === "pending" && <p className="mt-1 max-w-[220px] text-[12px] text-muted">No payment found yet</p>}
               </td>
-              <td className={td}>{o.provider === "shopify" ? "Shopify" : "Authorize.Net"} · {o.source}{(o.affiliates as unknown as { name: string } | null)?.name ? ` · ${(o.affiliates as unknown as { name: string }).name}` : ""}</td>
+              <td className={td}><span className="whitespace-nowrap">{o.provider === "shopify" ? "Shopify" : "Authorize.Net"} ·</span> {o.source}{(o.affiliates as unknown as { name: string } | null)?.name ? ` · ${(o.affiliates as unknown as { name: string }).name}` : ""}</td>
               <td className={td}>{o.card_last4 ?? "—"}</td>
               <td className={td}>
                 {o.status === "pending" && (
