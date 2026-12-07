@@ -1,10 +1,10 @@
 import { ActionForm } from "@/components/admin/ActionForm";
 import { PageTitle, cardCls } from "@/components/admin/ui";
-import { connectShopifyWebhooks, saveUsdProvider } from "@/lib/admin-actions";
+import { connectShopifyWebhooks, fulfillShopifyOrders, saveUsdProvider } from "@/lib/admin-actions";
 import { requireStaff } from "@/lib/auth";
 import { appUrl, shopifyConfigured } from "@/lib/env";
 import { getUsdProvider } from "@/lib/settings";
-import { shopInfo, type ShopInfo } from "@/lib/shopify";
+import { grantedScopes, shopInfo, type ShopInfo } from "@/lib/shopify";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +19,8 @@ export default async function ShopifyPage() {
       error = e instanceof Error ? e.message : "Could not reach Shopify.";
     }
   }
+  const scopes = info ? await grantedScopes().catch(() => null) : null;
+  const canFulfil = !!scopes?.includes("write_merchant_managed_fulfillment_orders");
   const others = info?.enabledPresentmentCurrencies.filter((c) => c !== "USD") ?? [];
   const usdProvider = await getUsdProvider();
   return (
@@ -49,6 +51,16 @@ export default async function ShopifyPage() {
           <label className="flex items-center gap-2"><input type="radio" name="usd_provider" value="shopify" defaultChecked={usdProvider === "shopify"} />Shopify</label>
         </div>
         <p className="mt-2 text-[12px] text-muted">Other currencies always go through Shopify. Payment links keep the processor chosen when they were created.</p>
+      </ActionForm>
+      <ActionForm action={fulfillShopifyOrders} submit="Mark paid Shopify orders fulfilled" className={`${cardCls} mt-6`}>
+        <p className="text-[14px]">
+          <strong>App permissions:</strong> {scopes ? scopes.join(", ") : "could not read"}
+        </p>
+        <p className="mt-1 text-[13px] text-muted">
+          {canFulfil
+            ? "Paid Shopify orders are marked fulfilled automatically (no email to the customer). This button catches up on older ones; safe to press again."
+            : "Fulfillment permission is missing: add read/write_merchant_managed_fulfillment_orders to the app in the Shopify Dev Dashboard."}
+        </p>
       </ActionForm>
       <ActionForm action={connectShopifyWebhooks} submit="Connect payment webhooks" className={`${cardCls} mt-6`}>
         <p className="text-[14px]">Tells Shopify to report payments and refunds to this site (safe to press again).</p>

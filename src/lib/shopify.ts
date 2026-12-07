@@ -60,6 +60,14 @@ export async function shopInfo(): Promise<ShopInfo> {
   return d.shop;
 }
 
+/** The permissions (scopes) this app actually holds in the store. */
+export async function grantedScopes(): Promise<string[]> {
+  const d = await shopifyGraphql<{ currentAppInstallation: { accessScopes: { handle: string }[] } }>(
+    `{ currentAppInstallation { accessScopes { handle } } }`,
+  );
+  return d.currentAppInstallation.accessScopes.map((a) => a.handle).sort();
+}
+
 /** Marker that ties a Shopify order back to our order (note, tag and attribute: whichever survives). */
 export const REF_KEY = "finai_ref";
 

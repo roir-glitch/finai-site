@@ -6,7 +6,7 @@ import { grantCourses, reverseOrder } from "./fulfillment";
 import { createAdminClient } from "./supabase/admin";
 import { reconcileOrder, reconcilePendingOrders } from "./payments";
 import { appUrl, shopifyConfigured } from "./env";
-import { extraCurrencies, registerWebhooks } from "./shopify";
+import { extraCurrencies, fulfillShopifyOrder, registerWebhooks } from "./shopify";
 import { setUsdProvider } from "./settings";
 
 // Every back-office write: role + 2FA check (requireStaff) → service-role write → audit_log.
@@ -253,6 +253,31 @@ export async function connectShopifyWebhooks(): Promise<AdminState> {
   } catch (e) {
     return { error: e instanceof Error ? e.message.slice(0, 300) : "Could not reach Shopify." };
   }
+}
+
+/** Back office › Shopify: mark every paid Shopify order (last 90 days) fulfilled in Shopify.
+ * Safe to press again: orders already fulfilled are skipped. */
+export async function fulfillShopifyOrders(): Promise<AdminState> {
+  const me = await requireStaff({ admin: true });
+  if (!shopifyConfigured) return { error: "Shopify is not connected." };
+  const since = new Date(Date.now() - 90 * 24 * 3600 * 1000).toISOString();
+  const { data: rows } = await createAdminClient()
+    .from("orders").select("ref, provider_order_id")
+    .eq("provider", "shopify").eq("status", "approved").not("provider_order_id", "is", null)
+    .gte("created_at", since).limit(200);
+  let fulfilled = 0, already = 0;
+  const failed: string[] = [];
+  for (const r of rows ?? []) {
+    try {
+      const res = await fulfillShopifyOrder(String(r.provider_order_id));
+      if (res === "fulfilled") fulfilled++; else already++;
+    } catch (e) {
+      failed.push(`${r.ref}: ${e instanceof Error ? e.message : String(e)}`.slice(0, 200));
+    }
+  }
+  await audit(me, "shopify.fulfill_paid", { type: "shopify" }, null, { fulfilled, already, failed });
+  if (failed.length) return { error: `Fulfilled ${fulfilled}, already done ${already}, failed ${failed.length}: ${failed[0]}` };
+  return { ok: true, message: `Marked fulfilled: ${fulfilled}. Already fulfilled: ${already}.` };
 }
 
 /** Back office › Shopify: which processor takes USD payments on the site. */
