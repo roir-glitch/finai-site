@@ -9,6 +9,8 @@ import { getBundle, pickableCourses } from "@/lib/catalog-db";
 import { authnetConfigured, serviceRoleConfigured, shopifyConfigured } from "@/lib/env";
 import { getUsdProvider } from "@/lib/settings";
 import { formatUsd } from "@/lib/format";
+import { bundlePriceIn, usdRates } from "@/lib/fx";
+import { extraCurrencies } from "@/lib/shopify";
 
 export const metadata: Metadata = { title: "Checkout" };
 export const dynamic = "force-dynamic";
@@ -28,6 +30,15 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
   const bundleCode = first(sp.bundle) ?? (plan ? PLAN_TO_BUNDLE[plan] ?? undefined : undefined);
   const ready = serviceRoleConfigured && authnetConfigured;
   const bundle = bundleCode ? await getBundle(bundleCode) : null;
+
+  // Other currencies (Shopify): hand-set price, else today's ECB conversion of the USD price.
+  const [accepted, fx] = shopifyConfigured && bundle ? await Promise.all([extraCurrencies(), usdRates()]) : [[], null];
+  const otherCurrencies = bundle
+    ? accepted.flatMap((c) => {
+        const amountCents = bundlePriceIn(bundle, c, fx);
+        return amountCents ? [{ code: c, amountCents }] : [];
+      })
+    : [];
 
   const title = course ? course.title : bundle ? `${bundle.name}` : null;
   const price = course ? course.priceCents : bundle?.price_cents;
@@ -69,14 +80,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
           pickCount={bundle!.course_count}
           courses={await pickableCourses()}
           usdProvider={shopifyConfigured ? await getUsdProvider() : "authnet"}
-          currencies={[
-            { code: "USD", amountCents: bundle!.price_cents },
-            ...(shopifyConfigured
-              ? Object.entries((bundle!.prices as Record<string, number> | null | undefined) ?? {})
-                  .filter(([c, v]) => c !== "USD" && Number(v) > 0)
-                  .map(([c, v]) => ({ code: c, amountCents: Number(v) }))
-              : []),
-          ]}
+          currencies={[{ code: "USD", amountCents: bundle!.price_cents }, ...otherCurrencies]}
         />
       )}
     </section>

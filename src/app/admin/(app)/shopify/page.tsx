@@ -38,7 +38,7 @@ export default async function ShopifyPage() {
               {info.currencyCode !== "USD" && <span className="text-[#8a1f1f]"> – must be USD, so amounts add up with Authorize.Net. Change it in Shopify › Settings › General.</span>}
             </p>
             <p><strong>Other currencies customers can pay in:</strong> {others.length ? others.join(", ") : "none yet – enable them in Shopify › Settings › Markets"}</p>
-            <p className="text-muted">Set a price per currency in Bundles; payment links can use any of these currencies.</p>
+            <p className="text-muted">Bundle prices convert automatically from USD at today&apos;s European Central Bank rate; a fixed price per currency can be set in Bundles. Payment links can use any of these currencies.</p>
           </>
         )}
       </div>

@@ -4,7 +4,8 @@ import { getHostedPaymentToken, hostedFormUrl } from "./authnet";
 import { appUrl, authnetConfigured, serviceRoleConfigured, shopifyConfigured } from "./env";
 import { PricingError, priceBundle, priceCourse, type PricedItem } from "./pricing";
 import { getUsdProvider } from "./settings";
-import { createDraftCheckout } from "./shopify";
+import { bundlePriceIn, usdRates } from "./fx";
+import { createDraftCheckout, extraCurrencies } from "./shopify";
 import { createAdminClient } from "./supabase/admin";
 
 export type StartResult =
@@ -59,10 +60,15 @@ export async function startCheckout(form: FormData): Promise<StartResult> {
     } else if (kind === "bundle") {
       item = await priceBundle(String(form.get("code") ?? ""), courseIds);
       if (currency !== "USD") {
-        // Price in another currency comes from Back office › Bundles, never from the browser.
-        const { data: b } = await db.from("bundles").select("prices").eq("id", item.bundleId!).maybeSingle();
-        const p = Number((b?.prices as Record<string, number> | null | undefined)?.[currency] ?? 0);
-        if (!(p > 0)) return { ok: false, error: "This currency is not available for this bundle." };
+        // Price in another currency: the one set in Back office › Bundles, else the USD price at
+        // today's ECB rate. Never from the browser, and only currencies the Shopify store accepts.
+        const [{ data: b }, accepted, fx] = await Promise.all([
+          db.from("bundles").select("prices").eq("id", item.bundleId!).maybeSingle(),
+          extraCurrencies(),
+          usdRates(),
+        ]);
+        const p = accepted.includes(currency) ? bundlePriceIn({ price_cents: item.amountCents, prices: b?.prices }, currency, fx) : null;
+        if (!p) return { ok: false, error: "This currency is not available for this bundle." };
         item.amountCents = p;
       }
     } else {

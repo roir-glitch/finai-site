@@ -2,14 +2,17 @@ import { requireStaff } from "@/lib/auth";
 import { ActionForm } from "@/components/admin/ActionForm";
 import { PageTitle, inputCls } from "@/components/admin/ui";
 import { updateBundle } from "@/lib/admin-actions";
+import { formatMoney } from "@/lib/format";
+import { convertUsdCents, usdRates } from "@/lib/fx";
 import { extraCurrencies } from "@/lib/shopify";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export default async function Bundles() {
   await requireStaff();
-  const [{ data: bundles }, currencies] = await Promise.all([
+  const [{ data: bundles }, currencies, fx] = await Promise.all([
     createAdminClient().from("bundles").select("*").order("course_count"),
     extraCurrencies(),
+    usdRates(),
   ]);
   return (
     <>
@@ -29,11 +32,13 @@ export default async function Bundles() {
               </div>
               {currencies.length > 0 && (
                 <div className="mt-3 flex flex-wrap items-center gap-4 text-[13px]">
-                  <span className="text-muted">Other currencies (Shopify), empty = not offered:</span>
+                  <span className="text-muted">
+                    Other currencies (Shopify). Empty = today&apos;s rate{fx ? ` (European Central Bank, ${fx.date})` : " (rates unavailable right now: not offered)"}:
+                  </span>
                   {currencies.map((c) => {
                     const v = (b.prices as Record<string, number> | null | undefined)?.[c];
                     return (
-                      <label key={c} className="flex items-center gap-2">{c}<input name={`price_${c}`} defaultValue={v ? (v / 100).toFixed(2) : ""} placeholder="—" className={`${inputCls} w-24`} /></label>
+                      <label key={c} className="flex items-center gap-2">{c}<input name={`price_${c}`} defaultValue={v ? (v / 100).toFixed(2) : ""} placeholder={(() => { const a = convertUsdCents(b.price_cents, c, fx); return a ? `auto ${formatMoney(a, c)}` : "—"; })()} className={`${inputCls} w-32`} /></label>
                     );
                   })}
                 </div>
