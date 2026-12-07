@@ -109,7 +109,11 @@ export async function startCheckout(form: FormData): Promise<StartResult> {
 
   if (viaShopify) {
     try {
-      const redirectUrl = await createDraftCheckout({ ref: order.ref, title: item.description, amountCents: item.amountCents, currency, email, phone });
+      // Course names go into the Shopify line item, so Shopify's own receipt and order list show them.
+      const { data: chosen } = await db.from("courses").select("id, title").in("id", item.courseIds);
+      const names = item.courseIds.map((id) => chosen?.find((c) => c.id === id)?.title).filter(Boolean);
+      const title = names.length ? `${item.description.replace(/ \(\d+ courses\)$/, "")}: ${names.join(", ")}` : item.description;
+      const redirectUrl = await createDraftCheckout({ ref: order.ref, title, amountCents: item.amountCents, currency, email, phone });
       return { ok: true, redirectUrl };
     } catch {
       await db.from("orders").update({ status: "declined", decline_reason: "Could not open the Shopify checkout" }).eq("ref", order.ref);
