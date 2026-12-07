@@ -95,9 +95,9 @@ export async function reconcilePendingOrders(): Promise<{ checked: number; appro
   const since = new Date(Date.now() - 3 * 24 * 3600 * 1000).toISOString();
   // Also declined orders that have no reason yet (declined before reasons were recorded); before
   // migration 0007 that column does not exist, so fall back to pending orders only.
-  const withReason = await db.from("orders").select("ref").or("status.eq.pending,and(status.eq.declined,decline_reason.is.null)").gte("created_at", since).limit(300);
+  const withReason = await db.from("orders").select("ref").or("status.eq.pending,and(status.eq.declined,decline_reason.is.null)").neq("provider", "shopify").gte("created_at", since).limit(300);
   const { data: pending } = withReason.error
-    ? await db.from("orders").select("ref").eq("status", "pending").gte("created_at", since).limit(300)
+    ? await db.from("orders").select("ref").eq("status", "pending").neq("provider", "shopify").gte("created_at", since).limit(300)
     : withReason;
   if (!pending?.length) return out;
   const byRef = await recentTransactionsByInvoice(3);
