@@ -7,6 +7,7 @@ import { createAdminClient } from "./supabase/admin";
 import { reconcileOrder, reconcilePendingOrders } from "./payments";
 import { appUrl, shopifyConfigured } from "./env";
 import { extraCurrencies, registerWebhooks } from "./shopify";
+import { setUsdProvider } from "./settings";
 
 // Every back-office write: role + 2FA check (requireStaff) → service-role write → audit_log.
 
@@ -206,7 +207,10 @@ export async function createStaffLink(_: AdminState, f: FormData): Promise<Admin
   const amount = cents(str(f, "amount"));
   const days = Number(str(f, "days"));
   const currency = (str(f, "currency") || "USD").toUpperCase();
+  // Other currencies always go through Shopify; USD through the provider chosen here.
+  const provider = currency !== "USD" || str(f, "provider") === "shopify" ? "shopify" : "authnet";
   if (!(amount > 0)) return { error: "Enter an amount, for example 180." };
+  if (provider === "shopify" && !shopifyConfigured) return { error: "Shopify is not connected yet. Check Back office › Shopify." };
   if (currency !== "USD" && !(shopifyConfigured && (await extraCurrencies()).includes(currency))) {
     return { error: `${currency} is not enabled. Check Back office › Shopify.` };
   }
@@ -225,12 +229,13 @@ export async function createStaffLink(_: AdminState, f: FormData): Promise<Admin
     bundle_id: b.id, amount_cents: amount, created_by: me.id, expires_at,
     ...(picked.length ? { course_ids: picked } : {}),
     ...(currency !== "USD" ? { currency } : {}),
+    ...(provider === "shopify" ? { provider } : {}),
   };
   const { data: link, error } = await db.from("payment_links").insert(row).select("id, token").single();
   if (error || !link) {
-    return { error: picked.length ? "Could not create the link. If migration 0006_link_courses.sql has not been run yet, run it first." : "Could not create the link." };
+    return { error: "Could not create the link. If a Supabase migration (0006, 0008 or 0009) has not been run yet, run it first." };
   }
-  await audit(me, "payment_link.create", { type: "payment_link", id: link.id }, null, { bundle: b.name, amount_cents: amount, currency, expires_at, course_ids: picked });
+  await audit(me, "payment_link.create", { type: "payment_link", id: link.id }, null, { bundle: b.name, amount_cents: amount, currency, provider, expires_at, course_ids: picked });
   revalidatePath("/admin/links/");
   return { ok: true, message: "Link created. Copy it from the list below." };
 }
@@ -248,4 +253,15 @@ export async function connectShopifyWebhooks(): Promise<AdminState> {
   } catch (e) {
     return { error: e instanceof Error ? e.message.slice(0, 300) : "Could not reach Shopify." };
   }
+}
+
+/** Back office › Shopify: which processor takes USD payments on the site. */
+export async function saveUsdProvider(_: AdminState, f: FormData): Promise<AdminState> {
+  const me = await requireStaff({ admin: true });
+  const p = str(f, "usd_provider") === "shopify" ? "shopify" : "authnet";
+  if (p === "shopify" && !shopifyConfigured) return { error: "Connect Shopify first." };
+  if (!(await setUsdProvider(p))) return { error: "Could not save. If migration 0009_payment_provider.sql has not been run yet, run it first." };
+  await audit(me, "settings.usd_provider", { type: "settings" }, null, { usd_provider: p });
+  revalidatePath("/admin/shopify/");
+  return { ok: true, message: p === "shopify" ? "USD payments on the site now go through Shopify." : "USD payments on the site now go through Authorize.Net." };
 }

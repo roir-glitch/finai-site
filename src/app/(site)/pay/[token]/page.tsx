@@ -49,9 +49,9 @@ export default async function PayLinkPage({ params }: { params: Promise<{ token:
       ) : !authnetConfigured ? (
         <p role="status" className="mt-6 flex gap-3 rounded-[20px] bg-surface-2 p-6 text-[15px]"><Icon name="info" size={22} className="shrink-0" />Payments are not connected yet.</p>
       ) : course ? (
-        <CheckoutForm kind="course" slug={course.slug} linkToken={link.token} currencies={[{ code: link.currency ?? "USD", amountCents: link.amount_cents }]} />
+        <CheckoutForm kind="course" slug={course.slug} linkToken={link.token} currencies={[{ code: link.currency ?? "USD", amountCents: link.amount_cents }]} usdProvider={link.provider === "shopify" ? "shopify" : "authnet"} />
       ) : (
-        <CheckoutForm kind="bundle" code={bundle!.code} linkToken={link.token} pickCount={bundle!.course_count} courses={all} fixedCourses={fixedTitles.length > 0} currencies={[{ code: link.currency ?? "USD", amountCents: link.amount_cents }]} />
+        <CheckoutForm kind="bundle" code={bundle!.code} linkToken={link.token} pickCount={bundle!.course_count} courses={all} fixedCourses={fixedTitles.length > 0} currencies={[{ code: link.currency ?? "USD", amountCents: link.amount_cents }]} usdProvider={link.provider === "shopify" ? "shopify" : "authnet"} />
       )}
     </section>
   );

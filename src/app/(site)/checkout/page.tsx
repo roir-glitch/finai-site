@@ -7,6 +7,7 @@ import { getCourse } from "@/content/courses";
 import { PLAN_TO_BUNDLE } from "@/content/plans";
 import { getBundle, pickableCourses } from "@/lib/catalog-db";
 import { authnetConfigured, serviceRoleConfigured, shopifyConfigured } from "@/lib/env";
+import { getUsdProvider } from "@/lib/settings";
 import { formatUsd } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Checkout" };
@@ -67,6 +68,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
           code={bundle!.code}
           pickCount={bundle!.course_count}
           courses={await pickableCourses()}
+          usdProvider={shopifyConfigured ? await getUsdProvider() : "authnet"}
           currencies={[
             { code: "USD", amountCents: bundle!.price_cents },
             ...(shopifyConfigured

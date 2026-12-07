@@ -1,8 +1,9 @@
 import { ActionForm } from "@/components/admin/ActionForm";
 import { PageTitle, cardCls } from "@/components/admin/ui";
-import { connectShopifyWebhooks } from "@/lib/admin-actions";
+import { connectShopifyWebhooks, saveUsdProvider } from "@/lib/admin-actions";
 import { requireStaff } from "@/lib/auth";
 import { appUrl, shopifyConfigured } from "@/lib/env";
+import { getUsdProvider } from "@/lib/settings";
 import { shopInfo, type ShopInfo } from "@/lib/shopify";
 
 export const dynamic = "force-dynamic";
@@ -19,11 +20,12 @@ export default async function ShopifyPage() {
     }
   }
   const others = info?.enabledPresentmentCurrencies.filter((c) => c !== "USD") ?? [];
+  const usdProvider = await getUsdProvider();
   return (
     <>
       <PageTitle
         title="Shopify."
-        sub="Payments in currencies other than USD go through Shopify checkout. USD stays on Authorize.Net. Customers never see a Shopify store."
+        sub="Payments in currencies other than USD go through Shopify checkout; USD goes through the processor chosen below. Customers never see a Shopify store."
       />
       <div className={`${cardCls} flex flex-col gap-2 text-[14px]`}>
         {!shopifyConfigured && <p>Not connected. Add SHOPIFY_STORE_DOMAIN, SHOPIFY_CLIENT_ID and SHOPIFY_CLIENT_SECRET in Vercel, then redeploy.</p>}
@@ -40,6 +42,14 @@ export default async function ShopifyPage() {
           </>
         )}
       </div>
+      <ActionForm action={saveUsdProvider} submit="Save" className={`${cardCls} mt-6`}>
+        <p className="text-[14px] font-semibold">USD payments on the site go through</p>
+        <div className="mt-2 flex flex-col gap-1.5 text-[14px]">
+          <label className="flex items-center gap-2"><input type="radio" name="usd_provider" value="authnet" defaultChecked={usdProvider === "authnet"} />Authorize.Net (default)</label>
+          <label className="flex items-center gap-2"><input type="radio" name="usd_provider" value="shopify" defaultChecked={usdProvider === "shopify"} />Shopify</label>
+        </div>
+        <p className="mt-2 text-[12px] text-muted">Other currencies always go through Shopify. Payment links keep the processor chosen when they were created.</p>
+      </ActionForm>
       <ActionForm action={connectShopifyWebhooks} submit="Connect payment webhooks" className={`${cardCls} mt-6`}>
         <p className="text-[14px]">Tells Shopify to report payments and refunds to this site (safe to press again).</p>
         <p className="mt-1 text-[13px] text-muted">{appUrl()}/api/shopify/webhook/</p>

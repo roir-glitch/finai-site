@@ -32,7 +32,7 @@ export default async function StaffLinks() {
     <>
       <PageTitle
         title="Payment links."
-        sub="Choose a bundle, type the amount the customer will pay, and send the link. Tick the customer's courses, or tick none to let the customer pick them."
+        sub="Choose a bundle, type the amount the customer will pay, and send the link. Tick the customer's courses, or tick none to let the customer pick them. Currencies other than USD always go through Shopify."
       />
       <ActionForm action={createStaffLink} submit="Create link" className={cardCls}>
         <div className="flex flex-wrap items-center gap-4 text-[13px]">
@@ -50,6 +50,13 @@ export default async function StaffLinks() {
             <select name="currency" defaultValue="USD" className={`${inputCls} w-24`} aria-label="Currency">
               <option value="USD">USD</option>
               {currencies.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </label>
+          <label className="flex items-center gap-2">
+            Pay through
+            <select name="provider" defaultValue="authnet" className={`${inputCls} w-40`}>
+              <option value="authnet">Authorize.Net (USD only)</option>
+              <option value="shopify">Shopify</option>
             </select>
           </label>
           <label className="flex items-center gap-2">
@@ -74,8 +81,8 @@ export default async function StaffLinks() {
         </fieldset>
       </ActionForm>
       <div className="mt-8">
-        <Table head={["Created", "By", "Bundle", "Courses", "Amount", "Expires", "Link"]}>
-          {(links ?? []).length === 0 && <tr><td colSpan={7} className={`${td} text-muted`}>No links yet.</td></tr>}
+        <Table head={["Created", "By", "Bundle", "Courses", "Amount", "Via", "Expires", "Link"]}>
+          {(links ?? []).length === 0 && <tr><td colSpan={8} className={`${td} text-muted`}>No links yet.</td></tr>}
           {(links ?? []).map((l) => {
             const expired = l.status !== "active" || (l.expires_at && new Date(l.expires_at) < new Date());
             return (
@@ -85,6 +92,7 @@ export default async function StaffLinks() {
                 <td className={td}>{(l.bundles as unknown as { name: string } | null)?.name ?? "—"}</td>
                 <td className={`${td} text-[13px]`}>{((l.course_ids as string[] | null | undefined) ?? []).map((id) => title.get(id) ?? "?").join(", ") || "Customer picks"}</td>
                 <td className={td}>{formatMoney(l.amount_cents, l.currency ?? "USD")}</td>
+                <td className={td}>{l.provider === "shopify" || (l.currency && l.currency !== "USD") ? "Shopify" : "Authorize.Net"}</td>
                 <td className={td}>{expired ? "Expired" : l.expires_at ? new Date(l.expires_at).toLocaleDateString("en-GB", { timeZone: "Asia/Jerusalem" }) : "Never"}</td>
                 <td className={td}>{!expired && <CopyButton text={`${base}/pay/${l.token}/`} label="Copy link" />}</td>
               </tr>

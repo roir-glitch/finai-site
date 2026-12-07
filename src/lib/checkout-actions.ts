@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { getHostedPaymentToken, hostedFormUrl } from "./authnet";
 import { appUrl, authnetConfigured, serviceRoleConfigured, shopifyConfigured } from "./env";
 import { PricingError, priceBundle, priceCourse, type PricedItem } from "./pricing";
+import { getUsdProvider } from "./settings";
 import { createDraftCheckout } from "./shopify";
 import { createAdminClient } from "./supabase/admin";
 
@@ -30,8 +31,10 @@ export async function startCheckout(form: FormData): Promise<StartResult> {
   const db = createAdminClient();
   let item: PricedItem;
   let link: { id: string; affiliate_id: string | null; amount_cents: number } | null = null;
-  // USD = Authorize.Net (unchanged). Any other currency = Shopify checkout. A link fixes its own currency.
+  // Any currency other than USD = Shopify checkout. USD = Authorize.Net, unless the link or the
+  // site switch (Back office › Shopify) says Shopify. A link fixes its own currency and provider.
   let currency = String(form.get("currency") ?? "USD").toUpperCase();
+  let linkProvider: string | null = null;
   try {
     if (linkToken) {
       const { data: l } = await db
@@ -50,6 +53,7 @@ export async function startCheckout(form: FormData): Promise<StartResult> {
       link = { id: l.id, affiliate_id: l.affiliate_id, amount_cents: l.amount_cents };
       item.amountCents = l.amount_cents; // the link's amount (in the link's currency) was fixed when it was created
       currency = String(l.currency ?? "USD").toUpperCase();
+      linkProvider = (l.provider as string | undefined) ?? "authnet";
     } else if (kind === "course") {
       return { ok: false, error: "Courses are sold in bundles. Please choose a bundle on the pricing page." };
     } else if (kind === "bundle") {
@@ -69,8 +73,8 @@ export async function startCheckout(form: FormData): Promise<StartResult> {
     throw e;
   }
 
-  const viaShopify = currency !== "USD";
-  if (viaShopify && !shopifyConfigured) return { ok: false, error: "Payment in this currency is not available yet." };
+  const viaShopify = currency !== "USD" || (link ? linkProvider === "shopify" : (await getUsdProvider()) === "shopify");
+  if (viaShopify && !shopifyConfigured) return { ok: false, error: "This payment option is not available yet." };
   if (!/^[A-Z]{3}$/.test(currency)) return { ok: false, error: "Unknown currency." };
 
   const h = await headers();

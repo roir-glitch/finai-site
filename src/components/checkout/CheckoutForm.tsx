@@ -21,10 +21,12 @@ interface Props {
   fixedCourses?: boolean;
   /** Prices the customer can pay in. USD = Authorize.Net; others = Shopify checkout. One entry = no choice shown. */
   currencies?: { code: string; amountCents: number }[];
+  /** Who takes USD here (site switch or the link's provider); only changes the note under the button. */
+  usdProvider?: "authnet" | "shopify";
 }
 
 /** Collects email + consent (+ bundle picks), then hands off to Authorize.Net's hosted page. */
-export function CheckoutForm({ kind, slug, code, linkToken, pickCount = 0, courses = [], fixedCourses = false, currencies = [] }: Props) {
+export function CheckoutForm({ kind, slug, code, linkToken, pickCount = 0, courses = [], fixedCourses = false, currencies = [], usdProvider = "authnet" }: Props) {
   const [currency, setCurrency] = useState(currencies[0]?.code ?? "USD");
   const [picked, setPicked] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -169,7 +171,7 @@ export function CheckoutForm({ kind, slug, code, linkToken, pickCount = 0, cours
           </p>
         )}
         <p className="text-center text-[13px] text-muted">
-          Card details are entered on {currency === "USD" ? "Authorize.Net" : "Shopify"}&apos;s secure page. We never see or store your card number.
+          Card details are entered on {currency === "USD" && usdProvider === "authnet" ? "Authorize.Net" : "Shopify"}&apos;s secure page. We never see or store your card number.
         </p>
       </form>
 
