@@ -1,5 +1,6 @@
 import "server-only";
 import { redirect } from "next/navigation";
+import { cache } from "react";
 import { supabaseConfigured } from "./env";
 import { createClient } from "./supabase/server";
 
@@ -14,8 +15,9 @@ export interface SessionUser {
   fullName: string | null;
 }
 
-/** The signed-in user with their profile role, or null. */
-export async function getSessionUser(): Promise<SessionUser | null> {
+/** The signed-in user with their profile role, or null. Cached per request, so the layout and
+ * the page share one lookup instead of asking the database twice. */
+export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
   if (!supabaseConfigured) return null;
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
@@ -34,7 +36,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
     aal: (aal?.currentLevel as "aal1" | "aal2" | null) ?? null,
     fullName: profile?.full_name ?? null,
   };
-}
+});
 
 /** Customer area: any active signed-in user who is not staff/affiliate-only. */
 export async function requireCustomer(): Promise<SessionUser> {
