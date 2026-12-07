@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { audit } from "@/lib/audit";
 import { serviceRoleConfigured, shopifyConfigured } from "@/lib/env";
 import { fulfillApprovedPayment, reverseOrder } from "@/lib/fulfillment";
-import { refFromShopifyOrder, verifyShopifyWebhook } from "@/lib/shopify";
+import { fulfillShopifyOrder, refFromShopifyOrder, verifyShopifyWebhook } from "@/lib/shopify";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 // Shopify webhook (orders/paid, refunds/create, orders/cancelled). Exempt from the site
@@ -40,6 +40,7 @@ export async function POST(req: NextRequest) {
   try {
     let result = "ignored";
     let ref: string | null = null;
+    let fulfilled: string | undefined;
     if (topic === "orders/paid") {
       const o = body as unknown as ShopifyOrder;
       ref = refFromShopifyOrder(o);
@@ -59,6 +60,15 @@ export async function POST(req: NextRequest) {
             usdAmountCents: cents(o.subtotal_price_set.shop_money.amount),
           },
         });
+        // Course access is granted: mark the Shopify order fulfilled too. A failure here never
+        // undoes the payment or the access; it is logged so it can be fixed by hand.
+        if (result === "fulfilled" || result === "already_done") {
+          try {
+            fulfilled = await fulfillShopifyOrder(String(o.id));
+          } catch (e) {
+            fulfilled = `error: ${e instanceof Error ? e.message : String(e)}`.slice(0, 300);
+          }
+        }
       }
     } else if (topic === "refunds/create" || topic === "orders/cancelled") {
       // refunds/create carries order_id; orders/cancelled is the order itself.
@@ -74,7 +84,7 @@ export async function POST(req: NextRequest) {
         result = "refunded";
       }
     }
-    await audit(null, "shopify.webhook", { type: "order", id: ref ?? undefined }, null, { topic, result });
+    await audit(null, "shopify.webhook", { type: "order", id: ref ?? undefined }, null, { topic, result, ...(fulfilled ? { shopify_fulfillment: fulfilled } : {}) });
     return NextResponse.json({ ok: true, result });
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);

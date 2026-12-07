@@ -104,6 +104,25 @@ export async function createDraftCheckout(input: {
   return url;
 }
 
+/** Mark a paid Shopify order as fulfilled (courses are digital: no shipping, no Shopify email to
+ * the customer). Needs the app scopes read/write_merchant_managed_fulfillment_orders.
+ * Returns "fulfilled", or "nothing_open" when every fulfillment order is already closed. */
+export async function fulfillShopifyOrder(shopifyOrderId: string): Promise<"fulfilled" | "nothing_open"> {
+  const q = await shopifyGraphql<{ order: { fulfillmentOrders: { nodes: { id: string; status: string }[] } } | null }>(
+    `query FO($id: ID!) { order(id: $id) { fulfillmentOrders(first: 10) { nodes { id status } } } }`,
+    { id: `gid://shopify/Order/${shopifyOrderId}` },
+  );
+  const open = (q.order?.fulfillmentOrders.nodes ?? []).filter((f) => f.status === "OPEN" || f.status === "IN_PROGRESS");
+  if (!open.length) return "nothing_open";
+  const m = await shopifyGraphql<{ fulfillmentCreate: { userErrors: { message: string }[] } }>(
+    `mutation F($fulfillment: FulfillmentInput!) { fulfillmentCreate(fulfillment: $fulfillment) { fulfillment { id } userErrors { field message } } }`,
+    { fulfillment: { lineItemsByFulfillmentOrder: open.map((f) => ({ fulfillmentOrderId: f.id })), notifyCustomer: false } },
+  );
+  const err = m.fulfillmentCreate.userErrors;
+  if (err.length) throw new Error(`Shopify fulfillment: ${err.map((e) => e.message).join("; ")}`);
+  return "fulfilled";
+}
+
 /** X-Shopify-Hmac-Sha256 = base64(HMAC-SHA256(raw body, client secret)). */
 export function verifyShopifyWebhook(rawBody: string, header: string | null): boolean {
   const secret = process.env.SHOPIFY_CLIENT_SECRET ?? "";
