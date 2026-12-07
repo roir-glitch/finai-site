@@ -4,14 +4,13 @@ import { checkAllPending, checkOrderPayment, markOrder } from "@/lib/admin-actio
 import { formatUsd } from "@/lib/format";
 import { paidLabel } from "@/lib/fulfillment";
 import { reconcilePendingOrders } from "@/lib/payments";
+import { PROCESSOR, SOURCE, ordersQuery, type OrderFilters } from "@/lib/orders-query";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-type S = { status?: string; processor?: string; source?: string; affiliate?: string; from?: string; to?: string };
+type S = OrderFilters;
 
-// Payment processor, source and partner are separate columns (and filters), so they can be
+// Payment processor, source and partner are separate columns and filters, so they can be
 // filtered and exported on their own (Afik, 2026-12-07).
-const PROCESSOR: Record<string, string> = { authnet: "Authorize.Net", shopify: "Shopify" };
-const SOURCE: Record<string, string> = { site: "Site", payment_link: "Payment link", payment_links_system: "Payment-links system" };
 
 // How each order status is shown to staff.
 const STATUS: Record<string, { label: string; cls: string }> = {
@@ -33,13 +32,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<S
     try { await reconcilePendingOrders(); } catch { /* the list still shows; "Check" retries */ }
   }
   const db = createAdminClient();
-  let q = db.from("orders").select("*, affiliates(name), bundles(name), courses(title)").order("created_at", { ascending: false }).limit(300);
-  if (sp.status) q = q.eq("status", sp.status);
-  if (sp.processor && PROCESSOR[sp.processor]) q = q.eq("provider", sp.processor);
-  if (sp.source) q = q.eq("source", sp.source);
-  if (sp.affiliate) q = q.eq("affiliate_id", sp.affiliate);
-  if (sp.from) q = q.gte("created_at", sp.from);
-  if (sp.to) q = q.lt("created_at", `${sp.to}T23:59:59Z`);
+  const q = ordersQuery(db, sp).limit(300);
   const [{ data: orders }, { data: affs }] = await Promise.all([q, db.from("affiliates").select("id, name").order("name")]);
   return (
     <>
@@ -54,16 +47,24 @@ export default async function Orders({ searchParams }: { searchParams: Promise<S
           <label className="flex flex-col gap-1">To<input type="date" name="to" defaultValue={sp.to} className={inputCls} /></label>
           <button className="btn btn-secondary btn-sm">Filter</button>
         </form>
-        <form action={checkAllPending}><button className="btn btn-secondary btn-sm">Check unpaid orders now</button></form>
+        <div className="flex flex-wrap gap-2">
+          <a
+            href={`/admin/orders/export/?${new URLSearchParams(Object.entries(sp).filter(([, v]) => typeof v === "string" && v) as [string, string][]).toString()}`}
+            className="btn btn-secondary btn-sm"
+          >
+            Export to Excel
+          </a>
+          <form action={checkAllPending}><button className="btn btn-secondary btn-sm">Check unpaid orders now</button></form>
+        </div>
       </div>
-      <Table head={["Date", "Ref", "Customer", "Phone", "Item", "Amount", "Status", "Processor", "Source", "Partner", "Card", "Action"]} min={1350}>
+      <Table head={["Date", "Ref", "Customer", "Phone", "Item", "Amount", "Status", "Processor", "Source", "Partner", "Card", "Action"]} min={1150}>
         {(orders ?? []).map((o) => {
           const st = STATUS[o.status] ?? { label: o.status, cls: "" };
           return (
             <tr key={o.ref}>
               <td className={td}>{new Date(o.created_at).toLocaleString("en-GB", { timeZone: "Asia/Jerusalem" })}</td>
               <td className={`${td} font-mono text-[12px]`}>{o.ref}</td>
-              <td className={`${td} min-w-[200px] break-all`}>{o.customer_email}</td>
+              <td className={`${td} min-w-[170px] break-all`}>{o.customer_email}</td>
               <td className={`${td} whitespace-nowrap`}>{o.customer_phone ?? "—"}</td>
               <td className={td}>{(o.bundles as unknown as { name: string } | null)?.name ?? (o.courses as unknown as { title: string } | null)?.title}</td>
               <td className={`${td} whitespace-nowrap`}>

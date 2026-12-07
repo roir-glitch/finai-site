@@ -30,14 +30,14 @@ export default async function AdminLayout({ children }: Readonly<{ children: Rea
   return (
     <div className="min-h-dvh bg-surface-2">
       <header className="border-b border-line bg-white">
-        <nav aria-label="Back office" className="mx-auto flex min-h-14 max-w-[1280px] flex-wrap items-center gap-x-5 gap-y-1 px-6 py-2">
+        <nav aria-label="Back office" className="mx-auto flex min-h-14 max-w-[1680px] flex-wrap items-center gap-x-5 gap-y-1 px-6 py-2">
           <span className="mr-3 text-[18px] font-bold tracking-[-0.02em]">FINAI. <span className="text-[14px] font-medium text-muted">Back office</span></span>
           {nav.map(([href, label]) => <Link key={href} href={href} className="text-[14px] text-ink-2">{label}</Link>)}
           <span className="ml-auto text-[13px] text-muted">{me.email} · {me.role}</span>
           <form action={signOut}><button type="submit" className="cursor-pointer text-[13px] text-link">Sign out</button></form>
         </nav>
       </header>
-      <main id="content" className="mx-auto max-w-[1280px] px-6 pt-8 pb-20">{children}</main>
+      <main id="content" className="mx-auto max-w-[1680px] px-6 pt-8 pb-20">{children}</main>
     </div>
   );
 }
