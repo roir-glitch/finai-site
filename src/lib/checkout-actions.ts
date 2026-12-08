@@ -5,6 +5,7 @@ import { appUrl, authnetConfigured, serviceRoleConfigured, shopifyConfigured } f
 import { PricingError, priceBundle, priceCourse, type PricedItem } from "./pricing";
 import { getUsdProvider } from "./settings";
 import { bundlePriceIn, usdRates } from "./fx";
+import { declineBlock } from "./decline-block";
 import { createDraftCheckout, extraCurrencies } from "./shopify";
 import { createAdminClient } from "./supabase/admin";
 
@@ -24,6 +25,10 @@ export async function startCheckout(form: FormData): Promise<StartResult> {
   const digits = phone.replace(/\D/g, "");
   if (!/^[+\d\s().-]+$/.test(phone) || digits.length < 7 || digits.length > 15) return { ok: false, error: "Please enter a valid phone number." };
   if (form.get("terms") !== "on") return { ok: false, error: "Please accept the Terms, Privacy Policy and Refund Policy." };
+  // Two declined payments in 24 hours: no new payment page for this email until then (or an admin releases it).
+  if (await declineBlock(email)) {
+    return { ok: false, error: "This email has two declined payments in the last 24 hours, so a new payment cannot be started right now. Please try again tomorrow or contact support@finaisolutions.co." };
+  }
   const marketing = form.get("marketing") === "on";
   const kind = String(form.get("kind") ?? "");
   const linkToken = String(form.get("link") ?? "") || null;

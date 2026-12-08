@@ -8,6 +8,7 @@ import { reconcileOrder, reconcilePendingOrders } from "./payments";
 import { appUrl, shopifyConfigured } from "./env";
 import { extraCurrencies, fulfillShopifyOrder, registerWebhooks } from "./shopify";
 import { setUsdProvider } from "./settings";
+import { releaseBlock } from "./decline-block";
 
 // Every back-office write: role + 2FA check (requireStaff) → service-role write → audit_log.
 
@@ -289,4 +290,13 @@ export async function saveUsdProvider(_: AdminState, f: FormData): Promise<Admin
   await audit(me, "settings.usd_provider", { type: "settings" }, null, { usd_provider: p });
   revalidatePath("/admin/shopify/");
   return { ok: true, message: p === "shopify" ? "USD payments on the site now go through Shopify." : "USD payments on the site now go through Authorize.Net." };
+}
+
+/** Back office › Blocked: an admin lets an email pay again before its 24 hours are up. */
+export async function releaseDeclineBlock(f: FormData): Promise<void> {
+  const me = await requireStaff({ admin: true });
+  const email = str(f, "email").toLowerCase();
+  if (!email) return;
+  if (await releaseBlock(email)) await audit(me, "block.release", { type: "customer" }, null, { email });
+  revalidatePath("/admin/blocked/");
 }
