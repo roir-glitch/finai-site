@@ -120,8 +120,9 @@ export async function startCheckout(form: FormData): Promise<StartResult> {
       const title = names.length ? `${item.description.replace(/ \(\d+ courses\)$/, "")}: ${names.join(", ")}` : item.description;
       const redirectUrl = await createDraftCheckout({ ref: order.ref, title, amountCents: item.amountCents, currency, email, phone });
       return { ok: true, redirectUrl };
-    } catch {
-      await db.from("orders").update({ status: "declined", decline_reason: "Could not open the Shopify checkout" }).eq("ref", order.ref);
+    } catch (e) {
+      const why = e instanceof Error ? e.message : String(e);
+      await db.from("orders").update({ status: "declined", decline_reason: `Could not open the Shopify checkout: ${why}`.slice(0, 300) }).eq("ref", order.ref);
       return { ok: false, error: "The payment page could not be opened. Please try again in a moment." };
     }
   }

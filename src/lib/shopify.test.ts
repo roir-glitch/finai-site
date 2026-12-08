@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { refFromShopifyOrder, verifyShopifyWebhook } from "./shopify";
+import { refFromShopifyOrder, shopifyPhone, verifyShopifyWebhook } from "./shopify";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -21,5 +21,18 @@ describe("refFromShopifyOrder", () => {
     expect(refFromShopifyOrder({ note: "FINAI order 1D06E031470D26BC" })).toBe("1D06E031470D26BC");
     expect(refFromShopifyOrder({ tags: "finai, C290B84F205DD379" })).toBe("C290B84F205DD379");
     expect(refFromShopifyOrder({ note: "something else" })).toBeNull();
+  });
+});
+
+describe("shopifyPhone", () => {
+  it("keeps full international numbers", () => {
+    expect(shopifyPhone("+63 920 736 3505")).toBe("+639207363505");
+    expect(shopifyPhone("+61 (0414) 081-201".replace("(0414)", "414"))).toBe("+61414081201");
+  });
+  it("drops numbers Shopify cannot parse", () => {
+    expect(shopifyPhone("09207363505")).toBeNull();
+    expect(shopifyPhone("+0414081201")).toBeNull();
+    expect(shopifyPhone("14349960679")).toBeNull();
+    expect(shopifyPhone(null)).toBeNull();
   });
 });

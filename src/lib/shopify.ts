@@ -88,7 +88,9 @@ export async function createDraftCheckout(input: {
     {
       input: {
         email: input.email,
-        ...(input.phone ? { phone: input.phone } : {}),
+        // Shopify rejects the whole checkout for a phone it cannot parse (e.g. "0920…" or "+0414…"),
+        // so only a full international number is sent. The site keeps the phone either way.
+        ...(shopifyPhone(input.phone) ? { phone: shopifyPhone(input.phone) } : {}),
         note: `FINAI order ${input.ref}`,
         tags: ["finai", input.ref],
         customAttributes: [{ key: REF_KEY, value: input.ref }],
@@ -129,6 +131,13 @@ export async function fulfillShopifyOrder(shopifyOrderId: string): Promise<"fulf
   const err = m.fulfillmentCreate.userErrors;
   if (err.length) throw new Error(`Shopify fulfillment: ${err.map((e) => e.message).join("; ")}`);
   return "fulfilled";
+}
+
+/** "+63 920 736 3505" → "+639207363505"; anything that is not +<country><number> → null. */
+export function shopifyPhone(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const p = raw.replace(/[\s().-]/g, "");
+  return /^\+[1-9]\d{7,14}$/.test(p) ? p : null;
 }
 
 /** X-Shopify-Hmac-Sha256 = base64(HMAC-SHA256(raw body, client secret)). */
