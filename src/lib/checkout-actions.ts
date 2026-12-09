@@ -6,7 +6,7 @@ import { PricingError, priceBundle, priceCourse, type PricedItem } from "./prici
 import { getUsdProvider } from "./settings";
 import { bundlePriceIn, usdRates } from "./fx";
 import { declineBlock } from "./decline-block";
-import { createDraftCheckout, extraCurrencies } from "./shopify";
+import { ShopifyEmailError, createDraftCheckout, extraCurrencies } from "./shopify";
 import { createAdminClient } from "./supabase/admin";
 
 export type StartResult =
@@ -123,6 +123,9 @@ export async function startCheckout(form: FormData): Promise<StartResult> {
     } catch (e) {
       const why = e instanceof Error ? e.message : String(e);
       await db.from("orders").update({ status: "declined", decline_reason: `Could not open the Shopify checkout: ${why}`.slice(0, 300) }).eq("ref", order.ref);
+      if (e instanceof ShopifyEmailError) {
+        return { ok: false, error: "The payment page did not accept this email address. Please check it, or use another email address." };
+      }
       return { ok: false, error: "The payment page could not be opened. Please try again in a moment." };
     }
   }

@@ -71,6 +71,9 @@ export async function grantedScopes(): Promise<string[]> {
 /** Marker that ties a Shopify order back to our order (note, tag and attribute: whichever survives). */
 export const REF_KEY = "finai_ref";
 
+/** Shopify refused the customer's email (e.g. test@test.com): the customer has to fix it. */
+export class ShopifyEmailError extends Error {}
+
 export async function createDraftCheckout(input: {
   ref: string;
   title: string;
@@ -79,8 +82,27 @@ export async function createDraftCheckout(input: {
   email: string;
   phone?: string | null;
 }): Promise<string> {
+  // Shopify rejects the whole checkout for a phone it cannot parse (e.g. "0920…", "+0414…" or a
+  // number too short for its country), so only a full international number is sent, and on a
+  // phone error the checkout is opened again without it. The site keeps the phone either way.
+  const phone = shopifyPhone(input.phone);
+  let err = await draftOrder(input, phone);
+  if (typeof err !== "string" && phone && err.some((e) => /phone/i.test(e.message))) err = await draftOrder(input, null);
+  if (typeof err === "string") return err;
+  const msg = `Shopify draft order: ${err.map((e) => e.message).join("; ")}`;
+  if (err.some((e) => /email/i.test(e.message) || (e.field ?? []).includes("email"))) throw new ShopifyEmailError(msg);
+  throw new Error(msg);
+}
+
+type UserError = { field: string[] | null; message: string };
+
+/** Creates the draft order; returns its checkout link, or Shopify's user errors. */
+async function draftOrder(
+  input: { ref: string; title: string; amountCents: number; currency: string; email: string },
+  phone: string | null,
+): Promise<string | UserError[]> {
   const d = await shopifyGraphql<{
-    draftOrderCreate: { draftOrder: { invoiceUrl: string | null } | null; userErrors: { field: string[] | null; message: string }[] };
+    draftOrderCreate: { draftOrder: { invoiceUrl: string | null } | null; userErrors: UserError[] };
   }>(
     `mutation Create($input: DraftOrderInput!) {
       draftOrderCreate(input: $input) { draftOrder { invoiceUrl } userErrors { field message } }
@@ -88,9 +110,7 @@ export async function createDraftCheckout(input: {
     {
       input: {
         email: input.email,
-        // Shopify rejects the whole checkout for a phone it cannot parse (e.g. "0920…" or "+0414…"),
-        // so only a full international number is sent. The site keeps the phone either way.
-        ...(shopifyPhone(input.phone) ? { phone: shopifyPhone(input.phone) } : {}),
+        ...(phone ? { phone } : {}),
         note: `FINAI order ${input.ref}`,
         tags: ["finai", input.ref],
         customAttributes: [{ key: REF_KEY, value: input.ref }],
@@ -108,7 +128,7 @@ export async function createDraftCheckout(input: {
     },
   );
   const err = d.draftOrderCreate.userErrors;
-  if (err.length) throw new Error(`Shopify draft order: ${err.map((e) => e.message).join("; ")}`);
+  if (err.length) return err;
   const url = d.draftOrderCreate.draftOrder?.invoiceUrl;
   if (!url) throw new Error("Shopify draft order: no checkout link");
   return url;
