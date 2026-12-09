@@ -9,6 +9,7 @@ import { appUrl, shopifyConfigured } from "./env";
 import { extraCurrencies, fulfillShopifyOrder, registerWebhooks } from "./shopify";
 import { setUsdProvider } from "./settings";
 import { releaseBlock } from "./decline-block";
+import { sendEmail } from "./email";
 
 // Every back-office write: role + 2FA check (requireStaff) → service-role write → audit_log.
 
@@ -197,6 +198,48 @@ export async function setStaff(_: AdminState, f: FormData): Promise<AdminState> 
   await audit(me, "staff.role", { type: "profile", id: uid }, before, { role });
   revalidatePath("/admin/staff/");
   return { ok: true, message: role === "customer" ? "Back-office access removed." : `Role set to ${role}. They set up 2FA on first sign-in.` };
+}
+
+/**
+ * Invite a new staff member by email (Afik, 2026-12-09): creates the account if needed, sets the
+ * role, and emails a one-time link to choose a password. 2FA is set up on their first sign-in.
+ * The link is hidden in Logs › Emails so other staff cannot use it.
+ */
+export async function inviteStaff(_: AdminState, f: FormData): Promise<AdminState> {
+  const me = await requireStaff({ admin: true });
+  const email = str(f, "email").toLowerCase();
+  const role = str(f, "role");
+  if (!EMAIL.test(email) || !["support", "admin"].includes(role)) return { error: "Valid email and role required." };
+  if (email === me.email.toLowerCase()) return { error: "You cannot invite yourself." };
+  const db = createAdminClient();
+  let uid: string | null;
+  try {
+    uid = await userIdForEmail(email, true);
+  } catch {
+    return { error: "Could not create the account." };
+  }
+  const { data: before } = await db.from("profiles").select("role, status").eq("id", uid!).single();
+  await db.from("profiles").update({ role, status: "active" }).eq("id", uid!);
+  const { data: link, error } = await db.auth.admin.generateLink({ type: "recovery", email });
+  const token = link?.properties?.hashed_token;
+  if (error || !token) return { error: "The role is set, but the invite link could not be created. Try again." };
+  const url = `${appUrl()}/auth/confirm/?token_hash=${encodeURIComponent(token)}&type=recovery&next=${encodeURIComponent("/admin/set-password/")}`;
+  const lines = (l: string) => [
+    `You have been invited to the FINAI SOLUTIONS back office as ${role}.`,
+    "",
+    "1. Open this link and choose a password:",
+    l,
+    "",
+    "2. Then set up two-step verification with an authenticator app (for example Google Authenticator).",
+    "",
+    `After that, sign in at ${appUrl()}/admin/login/ with ${email}.`,
+    "",
+    "The link works once and expires after a short time. If it no longer works, ask for a new invite.",
+  ].join("\n");
+  await sendEmail(email, "staff_invite", "Your FINAI back office invitation", lines(url), { logBody: lines("[one-time link hidden]") });
+  await audit(me, "staff.invite", { type: "profile", id: uid! }, before, { email, role });
+  revalidatePath("/admin/staff/");
+  return { ok: true, message: `Invitation sent to ${email} as ${role}.` };
 }
 
 // ───────────── Payment links (staff) ─────────────

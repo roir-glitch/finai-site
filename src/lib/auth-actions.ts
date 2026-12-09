@@ -49,3 +49,18 @@ export async function signOut() {
   }
   redirect("/");
 }
+
+/** Invited staff choose their password (they arrive signed in from the one-time email link). */
+export async function setStaffPassword(_: FormState, form: FormData): Promise<FormState> {
+  if (!supabaseConfigured) return { error: "Sign-in is not connected yet." };
+  const password = String(form.get("password") ?? "");
+  const confirm = String(form.get("confirm") ?? "");
+  if (password.length < 12) return { error: "Use at least 12 characters." };
+  if (password !== confirm) return { error: "The two passwords are not the same." };
+  const supabase = await createClient();
+  const { data: u } = await supabase.auth.getUser();
+  if (!u.user) return { error: "The link has expired. Ask for a new invite." };
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) return { error: error.message };
+  redirect("/admin/mfa/");
+}

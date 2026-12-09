@@ -14,13 +14,16 @@ export type Template =
   | "affiliate_new_transaction"
   | "admin_alert"
   | "marketing"
-  | "contact";
+  | "contact"
+  | "staff_invite";
 
 export interface SendOptions {
   /** Marketing only: adds a List-Unsubscribe header so mail apps show an unsubscribe button. */
   unsubscribeUrl?: string;
   /** Where replies go (contact form: the visitor's address). */
   replyTo?: string;
+  /** What Logs › Emails shows instead of the body (hides one-time sign-in links from other staff). */
+  logBody?: string;
 }
 
 export const emailConfigured = Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
@@ -34,7 +37,7 @@ export async function sendEmail(to: string, template: Template, subject: string,
     status = await sendWithResend(to, subject, body, opts);
   }
   try {
-    await createAdminClient().from("email_log").insert({ to_email: to, template, subject, body, transport, status });
+    await createAdminClient().from("email_log").insert({ to_email: to, template, subject, body: opts.logBody ?? body, transport, status });
   } catch (e) {
     console.error("email_log insert failed", e instanceof Error ? e.message : e);
   }
