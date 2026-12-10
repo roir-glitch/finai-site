@@ -2,6 +2,7 @@
 import { redirect } from "next/navigation";
 import { appUrl, supabaseConfigured } from "./env";
 import { createClient } from "./supabase/server";
+import { audit } from "./audit";
 
 export type FormState = { ok?: boolean; error?: string; message?: string } | null;
 
@@ -63,4 +64,22 @@ export async function setStaffPassword(_: FormState, form: FormData): Promise<Fo
   const { error } = await supabase.auth.updateUser({ password });
   if (error) return { error: error.message };
   redirect("/admin/mfa/");
+}
+
+/** Staff invite link: verifies the one-time token (on button press, see /auth/confirm/) and signs in. */
+export async function confirmEmailLink(form: FormData) {
+  const tokenHash = String(form.get("token_hash") ?? "");
+  const type = String(form.get("type") ?? "");
+  const nextRaw = String(form.get("next") ?? "");
+  const next = ["/admin/set-password/", "/account/"].includes(nextRaw) ? nextRaw : "/account/";
+  const fail = next.startsWith("/admin/") ? "/admin/login/?error=link" : "/account/login/?error=link";
+  if (!supabaseConfigured || !tokenHash || !["recovery", "invite", "magiclink"].includes(type)) redirect(fail);
+  const supabase = await createClient();
+  const { error } = await supabase.auth.verifyOtp({ type: type as "recovery" | "invite" | "magiclink", token_hash: tokenHash });
+  if (error) {
+    // Keep the reason (never the token) so a failed invite can be explained.
+    await audit(null, "auth.link_failed", { type: "auth" }, null, { type, reason: error.message, code: error.code ?? null });
+    redirect(fail);
+  }
+  redirect(next);
 }
