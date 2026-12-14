@@ -69,7 +69,10 @@ export default async function Orders({ searchParams }: { searchParams: Promise<S
               <td className={td}>{new Date(o.created_at).toLocaleString("en-GB", { timeZone: "Asia/Jerusalem" })}</td>
               <td className={`${td} font-mono text-[12px]`}>{o.ref}</td>
               <td className={`${td} min-w-[120px]`}>{o.customer_name || (o.profiles as unknown as { full_name: string | null } | null)?.full_name || "—"}</td>
-              <td className={`${td} min-w-[150px] break-all`}>{o.customer_email}</td>
+              <td className={`${td} min-w-[150px] [overflow-wrap:anywhere]`}>
+                {/* Break a long email after the @, not in the middle of a word. */}
+                {o.customer_email.split("@")[0]}{o.customer_email.includes("@") && <>@<wbr />{o.customer_email.split("@").slice(1).join("@")}</>}
+              </td>
               <td className={`${td} whitespace-nowrap`}>{o.customer_phone ?? "—"}</td>
               <td className={td}>{(o.bundles as unknown as { name: string } | null)?.name ?? (o.courses as unknown as { title: string } | null)?.title}</td>
               <td className={`${td} whitespace-nowrap`}>
