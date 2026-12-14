@@ -11,12 +11,14 @@ import { createAdminClient } from "./supabase/admin";
 
 const BATCH = 15;
 
+// Only the order's billing address: reading order.customer needs the read_customers scope,
+// which the app does not have (Shopify answers ACCESS_DENIED).
 async function shopifyName(orderId: string): Promise<string | null> {
-  const d = await shopifyGraphql<{ order: { billingAddress: { name: string | null } | null; customer: { displayName: string | null } | null } | null }>(
-    `query($id: ID!) { order(id: $id) { billingAddress { name } customer { displayName } } }`,
+  const d = await shopifyGraphql<{ order: { billingAddress: { name: string | null } | null } | null }>(
+    `query($id: ID!) { order(id: $id) { billingAddress { name } } }`,
     { id: `gid://shopify/Order/${orderId}` },
   );
-  return (d.order?.billingAddress?.name || d.order?.customer?.displayName || "").trim() || null;
+  return (d.order?.billingAddress?.name ?? "").trim() || null;
 }
 
 type Row = { id: string; authnet_transaction_id: string | null; provider_order_id: string | null };
