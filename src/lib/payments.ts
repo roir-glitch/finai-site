@@ -9,6 +9,12 @@ import { createAdminClient } from "./supabase/admin";
 // webhook and by active reconciliation (return page, back office), so a payment is
 // fulfilled even if the webhook never arrives. Every path is idempotent.
 
+/** "First Last" from the billing details the customer typed on the Authorize.Net payment page. */
+export function billToName(t: Pick<TransactionDetails, "billTo">): string | null {
+  const n = [t.billTo?.firstName, t.billTo?.lastName].map((x) => (x ?? "").trim()).filter(Boolean).join(" ");
+  return n || null;
+}
+
 export async function applyCaptured(t: TransactionDetails): Promise<string> {
   const ref = t.order?.invoiceNumber ?? "";
   if (!ref) return "no_ref";
@@ -22,12 +28,13 @@ export async function applyCaptured(t: TransactionDetails): Promise<string> {
       cardLast4: last4,
       cardBrand: t.payment?.creditCard?.cardType ?? null,
       phone: t.billTo?.phoneNumber ?? null,
+      name: billToName(t),
     });
   }
   if (t.responseCode === 2 || t.responseCode === 3) {
     const db = createAdminClient();
     const { data: changed } = await db.from("orders").update({ status: "declined", updated_at: new Date().toISOString() })
-      .eq("ref", ref).in("status", ["pending", "declined"]).select("id, customer_phone").maybeSingle();
+      .eq("ref", ref).in("status", ["pending", "declined"]).select("*").maybeSingle();
     if (changed) {
       // Separate write: before migration 0007 decline_reason does not exist, and the status above must still be saved.
       const reason = t.responseReasonDescription ? `${t.responseReasonDescription}${t.responseReasonCode ? ` (code ${t.responseReasonCode})` : ""}` : null;
@@ -37,6 +44,8 @@ export async function applyCaptured(t: TransactionDetails): Promise<string> {
         ...(last4 ? { card_last4: last4 } : {}),
         ...(!changed.customer_phone && t.billTo?.phoneNumber ? { customer_phone: t.billTo.phoneNumber } : {}),
       }).eq("id", changed.id);
+      // Separate write: before migration 0010 customer_name does not exist.
+      if (!changed.customer_name && billToName(t)) await db.from("orders").update({ customer_name: billToName(t) }).eq("id", changed.id);
     }
     return "declined";
   }

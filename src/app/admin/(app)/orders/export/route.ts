@@ -1,6 +1,6 @@
 import ExcelJS from "exceljs";
 import { requireStaff } from "@/lib/auth";
-import { PROCESSOR, SOURCE, ordersQuery, type OrderFilters } from "@/lib/orders-query";
+import { FILTER_KEYS, PROCESSOR, SOURCE, ordersQuery, type OrderFilters } from "@/lib/orders-query";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +13,7 @@ export async function GET(req: Request) {
   await requireStaff();
   const sp = new URL(req.url).searchParams;
   const f: OrderFilters = Object.fromEntries(
-    ["status", "processor", "source", "affiliate", "from", "to"].map((k) => [k, sp.get(k) || undefined]),
+    FILTER_KEYS.map((k) => [k, sp.get(k) || undefined]),
   );
   const db = createAdminClient();
   const rows: Record<string, unknown>[] = [];
@@ -31,6 +31,7 @@ export async function GET(req: Request) {
   ws.columns = [
     { header: "Date (Israel time)", key: "date", width: 20 },
     { header: "Ref", key: "ref", width: 20 },
+    { header: "Customer name", key: "name", width: 24 },
     { header: "Customer email", key: "email", width: 32 },
     { header: "Phone", key: "phone", width: 18 },
     { header: "Item", key: "item", width: 24 },
@@ -47,7 +48,7 @@ export async function GET(req: Request) {
     { header: "Transaction / order ID", key: "txn", width: 22 },
   ];
   ws.getRow(1).font = { bold: true };
-  ws.autoFilter = { from: "A1", to: "P1" };
+  ws.autoFilter = { from: "A1", to: "Q1" };
 
   for (const o of rows) {
     const shopify = o.provider === "shopify";
@@ -56,6 +57,7 @@ export async function GET(req: Request) {
     ws.addRow({
       date: new Date(o.created_at as string).toLocaleString("en-GB", { timeZone: "Asia/Jerusalem" }),
       ref: o.ref,
+      name: (o.customer_name as string | null) || (o.profiles as { full_name: string | null } | null)?.full_name || "",
       email: o.customer_email,
       phone: o.customer_phone ?? "",
       item: (o.bundles as { name: string } | null)?.name ?? (o.courses as { title: string } | null)?.title ?? "",

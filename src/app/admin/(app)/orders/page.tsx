@@ -4,7 +4,8 @@ import { checkAllPending, checkOrderPayment, markOrder } from "@/lib/admin-actio
 import { formatUsd } from "@/lib/format";
 import { paidLabel } from "@/lib/fulfillment";
 import { reconcilePendingOrders } from "@/lib/payments";
-import { PROCESSOR, SOURCE, ordersQuery, type OrderFilters } from "@/lib/orders-query";
+import { fillMissingCustomerNames } from "@/lib/customer-names";
+import { FILTER_KEYS, PROCESSOR, SOURCE, ordersQuery, type OrderFilters } from "@/lib/orders-query";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 type S = OrderFilters;
@@ -30,6 +31,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<S
   if (Date.now() - lastAutoCheck > 120_000) {
     lastAutoCheck = Date.now();
     try { await reconcilePendingOrders(); } catch { /* the list still shows; "Check" retries */ }
+    try { await fillMissingCustomerNames(); } catch { /* names of older orders fill in on a later visit */ }
   }
   const db = createAdminClient();
   const q = ordersQuery(db, sp).limit(300);
@@ -45,11 +47,13 @@ export default async function Orders({ searchParams }: { searchParams: Promise<S
           <label className="flex flex-col gap-1">Partner<select name="affiliate" defaultValue={sp.affiliate ?? ""} className={inputCls}><option value="">All</option>{(affs ?? []).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
           <label className="flex flex-col gap-1">From<input type="date" name="from" defaultValue={sp.from} className={inputCls} /></label>
           <label className="flex flex-col gap-1">To<input type="date" name="to" defaultValue={sp.to} className={inputCls} /></label>
+          <label className="flex flex-col gap-1">Search<input type="search" name="q" defaultValue={sp.q} placeholder="Email, name, phone or Ref" className={`${inputCls} w-[230px]`} /></label>
           <button className="btn btn-secondary btn-sm">Filter</button>
+          {FILTER_KEYS.some((k) => sp[k]) && <a href="/admin/orders/" className="pb-1.5 text-[13px] text-link">Clear</a>}
         </form>
         <div className="flex flex-wrap gap-2">
           <a
-            href={`/admin/orders/export/?${new URLSearchParams(Object.entries(sp).filter(([, v]) => typeof v === "string" && v) as [string, string][]).toString()}`}
+            href={`/admin/orders/export/?${new URLSearchParams(FILTER_KEYS.flatMap((k) => (sp[k] ? [[k, sp[k]!]] : []))).toString()}`}
             className="btn btn-secondary btn-sm"
           >
             Export to Excel
@@ -57,13 +61,14 @@ export default async function Orders({ searchParams }: { searchParams: Promise<S
           <form action={checkAllPending}><button className="btn btn-secondary btn-sm">Check unpaid orders now</button></form>
         </div>
       </div>
-      <Table head={["Date", "Ref", "Customer", "Phone", "Item", "Amount", "Status", "Processor", "Source", "Partner", "Card", "Action"]} min={1100} dense>
+      <Table head={["Date", "Ref", "Name", "Email", "Phone", "Item", "Amount", "Status", "Processor", "Source", "Partner", "Card", "Action"]} min={1240} dense>
         {(orders ?? []).map((o) => {
           const st = STATUS[o.status] ?? { label: o.status, cls: "" };
           return (
             <tr key={o.ref}>
               <td className={td}>{new Date(o.created_at).toLocaleString("en-GB", { timeZone: "Asia/Jerusalem" })}</td>
               <td className={`${td} font-mono text-[12px]`}>{o.ref}</td>
+              <td className={`${td} min-w-[120px]`}>{o.customer_name || (o.profiles as unknown as { full_name: string | null } | null)?.full_name || "—"}</td>
               <td className={`${td} min-w-[150px] break-all`}>{o.customer_email}</td>
               <td className={`${td} whitespace-nowrap`}>{o.customer_phone ?? "—"}</td>
               <td className={td}>{(o.bundles as unknown as { name: string } | null)?.name ?? (o.courses as unknown as { title: string } | null)?.title}</td>

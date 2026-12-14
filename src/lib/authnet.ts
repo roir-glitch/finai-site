@@ -88,7 +88,7 @@ export interface TransactionDetails {
   order?: { invoiceNumber?: string };
   payment?: { creditCard?: { cardNumber?: string; cardType?: string } };
   customer?: { email?: string };
-  billTo?: { phoneNumber?: string };
+  billTo?: { phoneNumber?: string; firstName?: string; lastName?: string };
   customerIP?: string;
 }
 

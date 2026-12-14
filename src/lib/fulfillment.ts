@@ -16,6 +16,8 @@ export interface ApprovedPayment {
   cardLast4: string | null;
   cardBrand: string | null;
   phone: string | null;
+  /** Billing name the customer typed on the payment page, when the processor returns it. */
+  name?: string | null;
   /** Shopify payments (other currencies): what the customer paid, and Shopify's USD (shop currency) amount. */
   shopify?: { currency: string; currencyAmountCents: number; usdAmountCents: number };
 }
@@ -92,6 +94,8 @@ export async function fulfillApprovedPayment(p: ApprovedPayment): Promise<Fulfil
     .select("id")
     .maybeSingle();
   if (!won) return "already_done";
+  // Separate write: before migration 0010 customer_name does not exist, and the payment above must still be saved.
+  if (!order.customer_name && p.name) await db.from("orders").update({ customer_name: p.name }).eq("id", order.id);
 
   await grantCourses(customerId, order.course_ids, order.id, null);
   if (order.marketing_consent) {

@@ -18,8 +18,16 @@ interface ShopifyOrder {
   note_attributes?: { name: string; value: string }[];
   financial_status?: string;
   phone?: string | null;
-  billing_address?: { phone?: string | null } | null;
+  billing_address?: { phone?: string | null; name?: string | null; first_name?: string | null; last_name?: string | null } | null;
+  customer?: { first_name?: string | null; last_name?: string | null } | null;
   subtotal_price_set?: { shop_money: Money; presentment_money: Money };
+}
+
+/** Billing name the customer typed at Shopify checkout (or the customer's name). */
+function shopifyOrderName(o: ShopifyOrder): string | null {
+  const b = o.billing_address;
+  const join = (a?: string | null, c?: string | null) => [a, c].map((x) => (x ?? "").trim()).filter(Boolean).join(" ");
+  return (b?.name ?? "").trim() || join(b?.first_name, b?.last_name) || join(o.customer?.first_name, o.customer?.last_name) || null;
 }
 
 export async function POST(req: NextRequest) {
@@ -54,6 +62,7 @@ export async function POST(req: NextRequest) {
           cardLast4: null,
           cardBrand: null,
           phone: o.billing_address?.phone ?? o.phone ?? null,
+          name: shopifyOrderName(o),
           shopify: {
             currency: o.subtotal_price_set.presentment_money.currency_code,
             currencyAmountCents: cents(o.subtotal_price_set.presentment_money.amount),
