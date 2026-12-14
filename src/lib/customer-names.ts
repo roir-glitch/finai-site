@@ -7,6 +7,7 @@ import { createAdminClient } from "./supabase/admin";
 // Fills customer_name on paid orders made before names were saved (migration 0010), by asking
 // the processor for the billing name the customer typed. A few orders per call, so opening
 // Back office › Orders stays fast; "" marks an order the processor has no name for.
+// Authorize.Net and Shopify are handled separately, so one failing never holds up the other.
 
 const BATCH = 15;
 
@@ -18,26 +19,39 @@ async function shopifyName(orderId: string): Promise<string | null> {
   return (d.order?.billingAddress?.name || d.order?.customer?.displayName || "").trim() || null;
 }
 
-export async function fillMissingCustomerNames(): Promise<number> {
-  const db = createAdminClient();
-  const { data, error } = await db
+type Row = { id: string; authnet_transaction_id: string | null; provider_order_id: string | null };
+
+async function pending(provider: "authnet" | "shopify"): Promise<Row[]> {
+  const idCol = provider === "shopify" ? "provider_order_id" : "authnet_transaction_id";
+  const { data, error } = await createAdminClient()
     .from("orders")
-    .select("id, provider, authnet_transaction_id, provider_order_id")
+    .select("id, authnet_transaction_id, provider_order_id")
     .is("customer_name", null)
-    .or("authnet_transaction_id.not.is.null,provider_order_id.not.is.null")
+    .eq("provider", provider)
+    .not(idCol, "is", null)
     .order("created_at", { ascending: false })
     .limit(BATCH);
-  if (error || !data) return 0; // e.g. migration 0010 not run yet
+  return error ? [] : ((data ?? []) as Row[]); // error: e.g. migration 0010 not run yet
+}
+
+export async function fillMissingCustomerNames(): Promise<number> {
+  const db = createAdminClient();
   let filled = 0;
-  for (const o of data) {
+  for (const o of await pending("authnet")) {
     try {
-      const name = o.provider === "shopify"
-        ? (o.provider_order_id ? await shopifyName(o.provider_order_id) : null)
-        : (o.authnet_transaction_id ? billToName(await getTransactionDetails(o.authnet_transaction_id)) : null);
+      const name = billToName(await getTransactionDetails(o.authnet_transaction_id!));
+      await db.from("orders").update({ customer_name: name ?? "" }).eq("id", o.id);
+      if (name) filled++;
+    } catch { /* Authorize.Net unreachable: try again on a later visit */ }
+  }
+  for (const o of await pending("shopify")) {
+    try {
+      const name = await shopifyName(o.provider_order_id!);
       await db.from("orders").update({ customer_name: name ?? "" }).eq("id", o.id);
       if (name) filled++;
     } catch {
-      // Processor unreachable or no access: leave it empty and try again on a later visit.
+      // Shopify refuses customer names until the app has access to them; stop for this visit.
+      break;
     }
   }
   return filled;
