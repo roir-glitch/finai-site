@@ -10,7 +10,7 @@ export default async function Affiliates() {
   const db = createAdminClient();
   const since = new Date(Date.now() - 30 * 864e5).toISOString();
   const [{ data: affs }, { data: bundles }, { data: courses }, { data: orders }] = await Promise.all([
-    db.from("affiliates").select("id, name, status, allowed_bundle_ids, allowed_course_ids, profiles(email)").order("created_at", { ascending: false }),
+    db.from("affiliates").select("id, name, status, allowed_bundle_ids, allowed_course_ids, provider, profiles(email)").order("created_at", { ascending: false }),
     db.from("bundles").select("id, name").order("course_count"),
     db.from("courses").select("id, title").order("sort"),
     db.from("orders").select("affiliate_id, amount_cents, created_at").eq("status", "approved").not("affiliate_id", "is", null),
@@ -37,7 +37,15 @@ export default async function Affiliates() {
             </div>
             <ActionForm action={updateAffiliate} className="mt-4">
               <input type="hidden" name="id" value={a.id} />
-              <label className="flex items-center gap-2 text-[14px]"><input type="checkbox" name="active" defaultChecked={a.status === "active"} />Active</label>
+              <div className="flex flex-wrap items-center gap-6">
+                <label className="flex items-center gap-2 text-[14px]"><input type="checkbox" name="active" defaultChecked={a.status === "active"} />Active</label>
+                <label className="flex items-center gap-2 text-[14px]">Processor for new links
+                  <select name="provider" defaultValue={a.provider === "shopify" ? "shopify" : "authnet"} className={`${inputCls} w-40`}>
+                    <option value="authnet">Authorize.Net</option>
+                    <option value="shopify">Shopify</option>
+                  </select>
+                </label>
+              </div>
               <p className="mt-4 text-[13px] font-semibold text-muted">Allowed bundles</p>
               <div className="mt-1 flex flex-wrap gap-4">
                 {(bundles ?? []).map((b) => (

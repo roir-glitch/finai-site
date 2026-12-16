@@ -15,7 +15,9 @@ export type Template =
   | "admin_alert"
   | "marketing"
   | "contact"
-  | "staff_invite";
+  | "staff_invite"
+  | "partner_invite"
+  | "login_link";
 
 export interface SendOptions {
   /** Marketing only: adds a List-Unsubscribe header so mail apps show an unsubscribe button. */

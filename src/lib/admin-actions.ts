@@ -10,6 +10,8 @@ import { extraCurrencies, fulfillShopifyOrder, registerWebhooks } from "./shopif
 import { setUsdProvider } from "./settings";
 import { releaseBlock } from "./decline-block";
 import { sendEmail } from "./email";
+import { confirmUrl } from "./email-link";
+import { emailSignInLink } from "./sign-in-link";
 
 // Every back-office write: role + 2FA check (requireStaff) → service-role write → audit_log.
 
@@ -105,19 +107,34 @@ export async function createAffiliate(_: AdminState, f: FormData): Promise<Admin
   if (error) return { error: "Could not create the partner." };
   await audit(me, "affiliate.create", { type: "affiliate", id: aff.id }, null, { email, name });
   revalidatePath("/admin/affiliates/");
-  return { ok: true, message: `Partner created. They sign in at /partners/login/ with ${email}.` };
+  // Invitation with a one-time sign-in link (Afik, 2026-12-16). Creating the same email again sends a new one.
+  const sent = await emailSignInLink(email, "/partners/", "partner_invite", "Your FINAI partner account", (link) =>
+    [
+      `Hi ${name},`,
+      "",
+      "You have been added as a partner of FINAI SOLUTIONS. Open this link and press Continue to sign in:",
+      link,
+      "",
+      "The link works once and expires after a short time. After that, sign in any time at",
+      `${appUrl()}/partners/login/ with ${email} and we will email you a new link.`,
+    ].join("\n"),
+  );
+  return sent
+    ? { ok: true, message: `Partner created. Invitation sent to ${email}.` }
+    : { ok: true, message: `Partner created, but the invitation email could not be sent. They can sign in at /partners/login/ with ${email}.` };
 }
 
 export async function updateAffiliate(_: AdminState, f: FormData): Promise<AdminState> {
   const me = await requireStaff({ admin: true });
   const id = str(f, "id");
   const db = createAdminClient();
-  const { data: before } = await db.from("affiliates").select("status, allowed_bundle_ids, allowed_course_ids, user_id").eq("id", id).single();
+  const { data: before } = await db.from("affiliates").select("status, allowed_bundle_ids, allowed_course_ids, provider, user_id").eq("id", id).single();
   if (!before) return { error: "Partner not found." };
   const after = {
     status: f.get("active") === "on" ? "active" : "suspended",
     allowed_bundle_ids: f.getAll("bundles").map(String),
     allowed_course_ids: f.getAll("courses").map(String),
+    provider: str(f, "provider") === "shopify" ? "shopify" : "authnet",
   };
   await db.from("affiliates").update(after).eq("id", id);
   await db.from("profiles").update({ status: after.status }).eq("id", before.user_id);
@@ -223,7 +240,7 @@ export async function inviteStaff(_: AdminState, f: FormData): Promise<AdminStat
   const { data: link, error } = await db.auth.admin.generateLink({ type: "recovery", email });
   const token = link?.properties?.hashed_token;
   if (error || !token) return { error: "The role is set, but the invite link could not be created. Try again." };
-  const url = `${appUrl()}/auth/confirm/?token_hash=${encodeURIComponent(token)}&type=recovery&next=${encodeURIComponent("/admin/set-password/")}`;
+  const url = confirmUrl(appUrl(), token, "recovery", "/admin/set-password/");
   const lines = (l: string) => [
     `You have been invited to the FINAI SOLUTIONS back office as ${role}.`,
     "",
