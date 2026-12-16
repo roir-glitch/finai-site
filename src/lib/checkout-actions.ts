@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { getHostedPaymentToken, hostedFormUrl } from "./authnet";
 import { appUrl, authnetConfigured, serviceRoleConfigured, shopifyConfigured } from "./env";
 import { PricingError, priceBundle, priceCourse, type PricedItem } from "./pricing";
-import { getUsdProvider } from "./settings";
+import { getUsdProvider, isAuthnetBlocked } from "./settings";
 import { bundlePriceIn, usdRates } from "./fx";
 import { declineBlock } from "./decline-block";
 import { ShopifyEmailError, createDraftCheckout, extraCurrencies } from "./shopify";
@@ -84,7 +84,7 @@ export async function startCheckout(form: FormData): Promise<StartResult> {
     throw e;
   }
 
-  const viaShopify = currency !== "USD" || (link ? linkProvider === "shopify" : (await getUsdProvider()) === "shopify");
+  const viaShopify = currency !== "USD" || (await isAuthnetBlocked()) || (link ? linkProvider === "shopify" : (await getUsdProvider()) === "shopify");
   if (viaShopify && !shopifyConfigured) return { ok: false, error: "This payment option is not available yet." };
   if (!/^[A-Z]{3}$/.test(currency)) return { ok: false, error: "Unknown currency." };
 

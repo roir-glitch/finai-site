@@ -7,7 +7,7 @@ import { createAdminClient } from "./supabase/admin";
 import { reconcileOrder, reconcilePendingOrders } from "./payments";
 import { appUrl, shopifyConfigured } from "./env";
 import { extraCurrencies, fulfillShopifyOrder, registerWebhooks } from "./shopify";
-import { setUsdProvider } from "./settings";
+import { setUsdProvider, isAuthnetBlocked } from "./settings";
 import { releaseBlock } from "./decline-block";
 import { sendEmail } from "./email";
 import { confirmUrl } from "./email-link";
@@ -134,7 +134,7 @@ export async function updateAffiliate(_: AdminState, f: FormData): Promise<Admin
     status: f.get("active") === "on" ? "active" : "suspended",
     allowed_bundle_ids: f.getAll("bundles").map(String),
     allowed_course_ids: f.getAll("courses").map(String),
-    provider: str(f, "provider") === "shopify" ? "shopify" : "authnet",
+    provider: str(f, "provider") === "shopify" || (await isAuthnetBlocked()) ? "shopify" : "authnet",
   };
   await db.from("affiliates").update(after).eq("id", id);
   await db.from("profiles").update({ status: after.status }).eq("id", before.user_id);
@@ -269,7 +269,7 @@ export async function createStaffLink(_: AdminState, f: FormData): Promise<Admin
   const days = Number(str(f, "days"));
   const currency = (str(f, "currency") || "USD").toUpperCase();
   // Other currencies always go through Shopify; USD through the provider chosen here.
-  const provider = currency !== "USD" || str(f, "provider") === "shopify" ? "shopify" : "authnet";
+  const provider = currency !== "USD" || str(f, "provider") === "shopify" || (await isAuthnetBlocked()) ? "shopify" : "authnet";
   if (!(amount > 0)) return { error: "Enter an amount, for example 180." };
   if (provider === "shopify" && !shopifyConfigured) return { error: "Shopify is not connected yet. Check Back office › Shopify." };
   if (currency !== "USD" && !(shopifyConfigured && (await extraCurrencies()).includes(currency))) {
@@ -345,6 +345,7 @@ export async function fulfillShopifyOrders(): Promise<AdminState> {
 export async function saveUsdProvider(_: AdminState, f: FormData): Promise<AdminState> {
   const me = await requireStaff({ admin: true });
   const p = str(f, "usd_provider") === "shopify" ? "shopify" : "authnet";
+  if (p === "authnet" && (await isAuthnetBlocked())) return { error: "Authorize.Net is blocked (the merchant account was closed on 2026-12-16). Everything goes through Shopify." };
   if (p === "shopify" && !shopifyConfigured) return { error: "Connect Shopify first." };
   if (!(await setUsdProvider(p))) return { error: "Could not save. If migration 0009_payment_provider.sql has not been run yet, run it first." };
   await audit(me, "settings.usd_provider", { type: "settings" }, null, { usd_provider: p });

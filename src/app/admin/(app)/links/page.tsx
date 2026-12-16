@@ -7,12 +7,14 @@ import { pickableCourses } from "@/lib/catalog-db";
 import { appUrl } from "@/lib/env";
 import { formatMoney, formatUsd } from "@/lib/format";
 import { extraCurrencies } from "@/lib/shopify";
+import { isAuthnetBlocked } from "@/lib/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
 export default async function StaffLinks() {
   await requireStaff();
+  const blocked = await isAuthnetBlocked();
   const db = createAdminClient();
   const [{ data: bundles }, { data: links }, courses, currencies] = await Promise.all([
     db.from("bundles").select("id, name, price_cents, course_count").eq("active", true).order("course_count"),
@@ -54,8 +56,8 @@ export default async function StaffLinks() {
           </label>
           <label className="flex items-center gap-2">
             Pay through
-            <select name="provider" defaultValue="authnet" className={`${inputCls} w-40`}>
-              <option value="authnet">Authorize.Net (USD only)</option>
+            <select name="provider" defaultValue={blocked ? "shopify" : "authnet"} className={`${inputCls} w-40`}>
+              {!blocked && <option value="authnet">Authorize.Net (USD only)</option>}
               <option value="shopify">Shopify</option>
             </select>
           </label>
@@ -92,7 +94,7 @@ export default async function StaffLinks() {
                 <td className={td}>{(l.bundles as unknown as { name: string } | null)?.name ?? "—"}</td>
                 <td className={`${td} text-[13px]`}>{((l.course_ids as string[] | null | undefined) ?? []).map((id) => title.get(id) ?? "?").join(", ") || "Customer picks"}</td>
                 <td className={td}>{formatMoney(l.amount_cents, l.currency ?? "USD")}</td>
-                <td className={td}>{l.provider === "shopify" || (l.currency && l.currency !== "USD") ? "Shopify" : "Authorize.Net"}</td>
+                <td className={td}>{blocked || l.provider === "shopify" || (l.currency && l.currency !== "USD") ? "Shopify" : "Authorize.Net"}</td>
                 <td className={td}>{expired ? "Expired" : l.expires_at ? new Date(l.expires_at).toLocaleDateString("en-GB", { timeZone: "Asia/Jerusalem" }) : "Never"}</td>
                 <td className={td}>{!expired && <CopyButton text={`${base}/pay/${l.token}/`} label="Copy link" />}</td>
               </tr>

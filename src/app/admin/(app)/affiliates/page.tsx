@@ -3,10 +3,12 @@ import { ActionForm } from "@/components/admin/ActionForm";
 import { PageTitle, inputCls, cardCls } from "@/components/admin/ui";
 import { createAffiliate, updateAffiliate } from "@/lib/admin-actions";
 import { formatUsd } from "@/lib/format";
+import { isAuthnetBlocked } from "@/lib/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export default async function Affiliates() {
   await requireStaff();
+  const blocked = await isAuthnetBlocked();
   const db = createAdminClient();
   const since = new Date(Date.now() - 30 * 864e5).toISOString();
   const [{ data: affs }, { data: bundles }, { data: courses }, { data: orders }] = await Promise.all([
@@ -40,8 +42,8 @@ export default async function Affiliates() {
               <div className="flex flex-wrap items-center gap-6">
                 <label className="flex items-center gap-2 text-[14px]"><input type="checkbox" name="active" defaultChecked={a.status === "active"} />Active</label>
                 <label className="flex items-center gap-2 text-[14px]">Processor for new links
-                  <select name="provider" defaultValue={a.provider === "shopify" ? "shopify" : "authnet"} className={`${inputCls} w-40`}>
-                    <option value="authnet">Authorize.Net</option>
+                  <select name="provider" defaultValue={a.provider === "shopify" || blocked ? "shopify" : "authnet"} className={`${inputCls} w-40`}>
+                    {!blocked && <option value="authnet">Authorize.Net</option>}
                     <option value="shopify">Shopify</option>
                   </select>
                 </label>

@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { audit } from "./audit";
 import { requireAffiliate } from "./auth";
+import { isAuthnetBlocked } from "./settings";
 import { createAdminClient } from "./supabase/admin";
 
 export type LinkState = { error?: string; ok?: boolean } | null;
@@ -28,7 +29,7 @@ export async function createPartnerLink(_: LinkState, form: FormData): Promise<L
     return { error: "You are not allowed to sell this offer." };
   }
   const expires_at = [1, 7, 30].includes(days) ? new Date(Date.now() + days * 864e5).toISOString() : null;
-  const { data: link, error } = await db.from("payment_links").insert({ ...row, affiliate_id: aff.id, created_by: user.id, expires_at, provider: aff.provider === "shopify" ? "shopify" : "authnet" }).select("id").single();
+  const { data: link, error } = await db.from("payment_links").insert({ ...row, affiliate_id: aff.id, created_by: user.id, expires_at, provider: aff.provider === "shopify" || (await isAuthnetBlocked()) ? "shopify" : "authnet" }).select("id").single();
   if (error) return { error: "Could not create the link." };
   await audit(user, "payment_link.create", { type: "payment_link", id: link.id }, null, { ...row, expires_at });
   revalidatePath("/partners/links/");

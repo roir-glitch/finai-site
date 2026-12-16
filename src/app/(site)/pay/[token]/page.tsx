@@ -5,6 +5,7 @@ import { Icon } from "@/components/Icon";
 import { pickableCourses } from "@/lib/catalog-db";
 import { authnetConfigured, serviceRoleConfigured } from "@/lib/env";
 import { formatMoney } from "@/lib/format";
+import { isAuthnetBlocked } from "@/lib/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const metadata: Metadata = { title: "Payment" };
@@ -25,6 +26,7 @@ export default async function PayLinkPage({ params }: { params: Promise<{ token:
   // Courses customer service already chose for this link (empty = the customer picks).
   const fixedIds = (link.course_ids as string[] | null | undefined) ?? [];
   const all = bundle ? await pickableCourses() : [];
+  const blocked = await isAuthnetBlocked();
   const fixedTitles = fixedIds.map((id) => all.find((c) => c.id === id)?.title).filter(Boolean) as string[];
 
   return (
@@ -49,9 +51,9 @@ export default async function PayLinkPage({ params }: { params: Promise<{ token:
       ) : !authnetConfigured ? (
         <p role="status" className="mt-6 flex gap-3 rounded-[20px] bg-surface-2 p-6 text-[15px]"><Icon name="info" size={22} className="shrink-0" />Payments are not connected yet.</p>
       ) : course ? (
-        <CheckoutForm kind="course" slug={course.slug} linkToken={link.token} currencies={[{ code: link.currency ?? "USD", amountCents: link.amount_cents }]} usdProvider={link.provider === "shopify" ? "shopify" : "authnet"} />
+        <CheckoutForm kind="course" slug={course.slug} linkToken={link.token} currencies={[{ code: link.currency ?? "USD", amountCents: link.amount_cents }]} usdProvider={link.provider === "shopify" || blocked ? "shopify" : "authnet"} />
       ) : (
-        <CheckoutForm kind="bundle" code={bundle!.code} linkToken={link.token} pickCount={bundle!.course_count} courses={all} fixedCourses={fixedTitles.length > 0} currencies={[{ code: link.currency ?? "USD", amountCents: link.amount_cents }]} usdProvider={link.provider === "shopify" ? "shopify" : "authnet"} />
+        <CheckoutForm kind="bundle" code={bundle!.code} linkToken={link.token} pickCount={bundle!.course_count} courses={all} fixedCourses={fixedTitles.length > 0} currencies={[{ code: link.currency ?? "USD", amountCents: link.amount_cents }]} usdProvider={link.provider === "shopify" || blocked ? "shopify" : "authnet"} />
       )}
     </section>
   );
