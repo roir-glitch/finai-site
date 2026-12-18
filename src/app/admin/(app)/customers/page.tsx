@@ -1,7 +1,7 @@
 import { requireStaff } from "@/lib/auth";
 import { ActionForm } from "@/components/admin/ActionForm";
 import { PageTitle, Table, td, inputCls, cardCls } from "@/components/admin/ui";
-import { grantAccess, revokeAccess } from "@/lib/admin-actions";
+import { grantAccess, restoreAccess, revokeAccess } from "@/lib/admin-actions";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export default async function Customers({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
@@ -49,6 +49,12 @@ export default async function Customers({ searchParams }: { searchParams: Promis
                       <form action={revokeAccess}>
                         <input type="hidden" name="customer" value={c.id} /><input type="hidden" name="course" value={e.course_id} />
                         <button className="text-[12px] text-link">Revoke</button>
+                      </form>
+                    )}
+                    {e.revoked_at && (
+                      <form action={restoreAccess}>
+                        <input type="hidden" name="customer" value={c.id} /><input type="hidden" name="course" value={e.course_id} />
+                        <button className="text-[12px] text-link">Restore</button>
                       </form>
                     )}
                   </li>

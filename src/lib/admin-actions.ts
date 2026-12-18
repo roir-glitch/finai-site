@@ -171,6 +171,16 @@ export async function revokeAccess(f: FormData) {
   revalidatePath("/admin/customers/");
 }
 
+/** Undoes a revoke: the same entitlement becomes active again (original order and note kept). */
+export async function restoreAccess(f: FormData) {
+  const me = await requireStaff();
+  const customerId = str(f, "customer");
+  const courseId = str(f, "course");
+  await createAdminClient().from("entitlements").update({ revoked_at: null }).eq("customer_id", customerId).eq("course_id", courseId);
+  await audit(me, "entitlement.restore", { type: "customer", id: customerId }, null, { courseId });
+  revalidatePath("/admin/customers/");
+}
+
 // ───────────── Orders ─────────────
 
 export async function markOrder(f: FormData) {
