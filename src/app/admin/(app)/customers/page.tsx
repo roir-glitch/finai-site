@@ -44,8 +44,7 @@ export default async function Customers({ searchParams }: { searchParams: Promis
               <ul className="flex flex-col gap-1">
                 {(ents ?? []).filter((e) => e.customer_id === c.id).map((e) => (
                   <li key={e.course_id} className="flex flex-wrap items-center gap-2">
-                    <span className={e.revoked_at ? "text-muted line-through" : ""}>{(e.courses as unknown as { title: string } | null)?.title}</span>
-                    {e.note && <span className="text-[12px] text-muted">({e.note})</span>}
+                    <span className={e.revoked_at ? "text-muted line-through" : ""} title={e.note ?? undefined}>{(e.courses as unknown as { title: string } | null)?.title}</span>
                     {!e.revoked_at && (
                       <form action={revokeAccess}>
                         <input type="hidden" name="customer" value={c.id} /><input type="hidden" name="course" value={e.course_id} />
