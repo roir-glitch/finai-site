@@ -103,12 +103,18 @@ export async function fulfillApprovedPayment(p: ApprovedPayment): Promise<Fulfil
   }
   const { data: invoice } = await db.from("invoices").insert({ order_id: order.id }).select("number").single();
 
-  const { data: courses } = await db.from("courses").select("title").in("id", order.course_ids);
+  const { data: courses } = await db.from("courses").select("title, kind, parent_course_id").in("id", order.course_ids);
   const list = (courses ?? []).map((c) => `• ${c.title}`).join("\n");
+  // Mini course bought: point to the full course it introduces (Afik, 2026-12-21).
+  const parentIds = (courses ?? []).filter((c) => c.kind === "mini" && c.parent_course_id).map((c) => c.parent_course_id as string);
+  const { data: parents } = parentIds.length ? await db.from("courses").select("slug, title").in("id", parentIds) : { data: [] };
+  const deeper = (parents ?? []).length
+    ? `\n\nWant to go deeper? ${(parents ?? []).map((p) => `The full course "${p.title}" (50 lessons): ${appUrl()}/product/${p.slug}/`).join("\n")}\nIt is part of every bundle: ${appUrl()}/pricing/`
+    : "";
   await sendEmail(order.customer_email, "purchase_confirmation", `Your FINAI order ${p.ref} – invoice #${invoice?.number ?? ""}`,
     `Thank you for your purchase.\n\nOrder: ${p.ref}\nInvoice: #${invoice?.number ?? ""} (download: ${appUrl()}/invoices/${invoice?.number ?? ""})\nAmount: ${paidLabel(order)}\n${isShopify ? "Paid by card at checkout" : `Card: •••• ${p.cardLast4 ?? ""}`}\n\nCourses:\n${list}`);
   await sendEmail(order.customer_email, "access_ready", "Your courses are ready",
-    `Your courses are ready in your personal area:\n${list}\n\nSign in here with this email address: ${appUrl()}/account/login/\nWe will email you a one-time sign-in link – no password needed.`);
+    `Your courses are ready in your personal area:\n${list}\n\nSign in here with this email address: ${appUrl()}/account/login/\nWe will email you a one-time sign-in link – no password needed.${deeper}`);
 
   if (order.affiliate_id) {
     const { data: aff } = await db.from("affiliates").select("user_id").eq("id", order.affiliate_id).maybeSingle();

@@ -2,7 +2,7 @@
 import { headers } from "next/headers";
 import { getHostedPaymentToken, hostedFormUrl } from "./authnet";
 import { appUrl, authnetConfigured, serviceRoleConfigured, shopifyConfigured } from "./env";
-import { PricingError, priceBundle, priceCourse, type PricedItem } from "./pricing";
+import { PricingError, priceBundle, priceCourse, priceMini, type PricedItem } from "./pricing";
 import { getUsdProvider, isAuthnetBlocked } from "./settings";
 import { bundlePriceIn, usdRates } from "./fx";
 import { declineBlock } from "./decline-block";
@@ -60,6 +60,9 @@ export async function startCheckout(form: FormData): Promise<StartResult> {
       item.amountCents = l.amount_cents; // the link's amount (in the link's currency) was fixed when it was created
       currency = String(l.currency ?? "USD").toUpperCase();
       linkProvider = (l.provider as string | undefined) ?? "authnet";
+    } else if (kind === "mini") {
+      item = await priceMini(String(form.get("slug") ?? ""));
+      if (currency !== "USD") return { ok: false, error: "Mini courses are priced in US dollars." };
     } else if (kind === "course") {
       return { ok: false, error: "Courses are sold in bundles. Please choose a bundle on the pricing page." };
     } else if (kind === "bundle") {

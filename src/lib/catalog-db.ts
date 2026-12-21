@@ -12,6 +12,7 @@ export async function pickableCourses(): Promise<PickableCourse[]> {
     .from("courses")
     .select("id, title, sort, categories(name, sort)")
     .eq("active", true)
+    .eq("kind", "full") // mini courses are sold on their own, never in bundles
     .order("sort");
   return (data ?? []).map((c) => ({
     id: c.id,

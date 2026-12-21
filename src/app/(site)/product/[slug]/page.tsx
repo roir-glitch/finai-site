@@ -5,6 +5,8 @@ import { CourseCard } from "@/components/CourseCard";
 import { Icon } from "@/components/Icon";
 import { getCategory } from "@/content/categories";
 import { courseOutlines } from "@/content/course-outlines";
+import { formatUsd } from "@/lib/format";
+import { miniForParent } from "@/lib/minis";
 import {
   courses,
   getCourse,
@@ -15,6 +17,7 @@ import {
 type Params = { slug: string };
 
 export const dynamicParams = false;
+export const revalidate = 300; // the mini course card comes from the database
 
 export function generateStaticParams(): Params[] {
   return courses.map((c) => ({ slug: c.slug }));
@@ -41,6 +44,7 @@ export default async function ProductPage({
   const cat = getCategory(course.category);
   const related = relatedCourses(course);
   const outline = courseOutlines[course.slug];
+  const mini = await miniForParent(course.slug);
 
   return (
     <>
@@ -165,6 +169,17 @@ export default async function ProductPage({
                     </li>
                   ))}
                 </ul>
+                {mini && (
+                  <Link
+                    href={`/mini-courses/${mini.slug}/`}
+                    className="mt-6 block rounded-[16px] bg-surface-2 p-4 text-ink hover:text-ink hover:no-underline"
+                  >
+                    <p className="text-[15px] font-semibold">New to this topic?</p>
+                    <p className="mt-0.5 text-[14px] text-muted">
+                      Start with the {mini.lessonCount}-lesson mini course for {formatUsd(mini.priceCents)}. <span className="text-link">See the mini course ›</span>
+                    </p>
+                  </Link>
+                )}
                 <div className="mt-6 flex gap-3 rounded-[16px] bg-surface-2 p-4">
                   <Icon name="shield" size={24} color="var(--color-ink)" strokeWidth={1.6} className="shrink-0" />
                   <div>

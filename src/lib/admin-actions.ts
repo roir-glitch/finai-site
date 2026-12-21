@@ -44,6 +44,8 @@ export async function updateCourse(_: AdminState, f: FormData): Promise<AdminSta
   await db.from("courses").update(after).eq("id", id);
   await audit(me, "course.update", { type: "course", id }, before, after);
   revalidatePath("/admin/courses/");
+  revalidatePath("/mini-courses/", "layout");
+  revalidatePath("/product/[slug]", "page");
   return { ok: true, message: "Saved." };
 }
 

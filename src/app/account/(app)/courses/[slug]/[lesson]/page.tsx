@@ -21,7 +21,7 @@ export default async function LessonPage({ params }: { params: Promise<{ slug: s
   if (!Number.isInteger(number) || number < 1) notFound();
   await requireCustomer();
   const supabase = await createClient();
-  const { data: course } = await supabase.from("courses").select("id, title, category_id").eq("slug", slug).maybeSingle();
+  const { data: course } = await supabase.from("courses").select("id, title, category_id, kind, parent_course_id").eq("slug", slug).maybeSingle();
   if (!course) notFound();
   // Catalogue colours (not personal data) for the player's theme.
   const { data: cat } = await createAdminClient().from("categories").select("name, tint, ink").eq("id", course.category_id).maybeSingle();
@@ -46,6 +46,11 @@ export default async function LessonPage({ params }: { params: Promise<{ slug: s
   const questions: QuizQuestion[] = ((lesson.quiz ?? []) as QuizQuestion[]).map((q) => ({ question: q.question, options: q.options }));
   const prev = number > 1 ? `/account/courses/${slug}/${number - 1}/` : null;
   const next = count && number < count ? `/account/courses/${slug}/${number + 1}/` : null;
+  // Last lesson of a mini course: offer the full course it introduces (Afik, 2026-12-21).
+  const { data: parent } =
+    !next && course.kind === "mini" && course.parent_course_id
+      ? await createAdminClient().from("courses").select("slug, title").eq("id", course.parent_course_id).maybeSingle()
+      : { data: null };
 
   return (
     <div className="mx-auto max-w-[900px] px-6 pt-10 pb-20">
@@ -95,6 +100,20 @@ export default async function LessonPage({ params }: { params: Promise<{ slug: s
       </details>
 
       {questions.length > 0 && <div id="quiz" className="scroll-mt-24"><Quiz lessonId={lesson.id} questions={questions} nextHref={next} /></div>}
+
+      {parent && (
+        <section aria-labelledby="next-step" className="mt-10 rounded-[24px] bg-surface p-8 shadow-[var(--shadow-card)]">
+          <p className="text-[13px] font-semibold text-muted">You finished the mini course</p>
+          <h2 id="next-step" className="mt-1 text-[24px] font-semibold tracking-[-0.01em]">Go deeper with {parent.title}</h2>
+          <p className="mt-3 text-[16px] leading-relaxed text-ink-2">
+            The full course has 50 narrated lessons that build on what you just learned. It is part of every bundle: choose 3, 5, 7 or 15 courses.
+          </p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <Link href={`/product/${parent.slug}/`} className="btn btn-primary btn-md">See the full course</Link>
+            <Link href="/pricing/" className="btn btn-secondary btn-md">Choose a bundle</Link>
+          </div>
+        </section>
+      )}
 
       <nav aria-label="Lessons" className="mt-10 flex justify-between gap-4">
         {prev ? <Link href={prev} className="btn btn-secondary btn-md">‹ Previous</Link> : <span />}

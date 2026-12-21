@@ -11,7 +11,7 @@ export interface PickableCourse {
 }
 
 interface Props {
-  kind: "course" | "bundle";
+  kind: "course" | "bundle" | "mini";
   slug?: string;
   code?: string;
   linkToken?: string;

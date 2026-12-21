@@ -8,6 +8,7 @@ import { PLAN_TO_BUNDLE } from "@/content/plans";
 import { getBundle, pickableCourses } from "@/lib/catalog-db";
 import { authnetConfigured, serviceRoleConfigured, shopifyConfigured } from "@/lib/env";
 import { getUsdProvider } from "@/lib/settings";
+import { getMini } from "@/lib/minis";
 import { formatUsd } from "@/lib/format";
 import { bundlePriceIn, usdRates } from "@/lib/fx";
 import { extraCurrencies } from "@/lib/shopify";
@@ -15,7 +16,7 @@ import { extraCurrencies } from "@/lib/shopify";
 export const metadata: Metadata = { title: "Checkout" };
 export const dynamic = "force-dynamic";
 
-type Search = { course?: string | string[]; plan?: string | string[]; bundle?: string | string[] };
+type Search = { course?: string | string[]; plan?: string | string[]; bundle?: string | string[]; mini?: string | string[] };
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 // Pricing-page plans → bundle the customer picks courses for (Afik, 2026-12-02:
@@ -29,7 +30,9 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
   const plan = first(sp.plan);
   const bundleCode = first(sp.bundle) ?? (plan ? PLAN_TO_BUNDLE[plan] ?? undefined : undefined);
   const ready = serviceRoleConfigured && authnetConfigured;
-  const bundle = bundleCode ? await getBundle(bundleCode) : null;
+  const miniSlug = first(sp.mini);
+  const mini = miniSlug ? (await getMini(miniSlug))?.mini ?? null : null;
+  const bundle = !mini && bundleCode ? await getBundle(bundleCode) : null;
 
   // Other currencies (Shopify): hand-set price, else today's ECB conversion of the USD price.
   const [accepted, fx] = shopifyConfigured && bundle ? await Promise.all([extraCurrencies(), usdRates()]) : [[], null];
@@ -40,8 +43,8 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
       })
     : [];
 
-  const title = course ? course.title : bundle ? `${bundle.name}` : null;
-  const price = course ? course.priceCents : bundle?.price_cents;
+  const title = course ? course.title : mini ? mini.title : bundle ? `${bundle.name}` : null;
+  const price = course ? course.priceCents : mini ? mini.priceCents : bundle?.price_cents;
 
   return (
     <section className="mx-auto max-w-[760px] px-6 pt-20 pb-8">
@@ -49,7 +52,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
 
       {title && price != null && (
         <div className="mt-8 rounded-[20px] bg-surface p-6 shadow-[var(--shadow-card)]">
-          <p className="text-[13px] font-semibold text-muted">{course ? "Course" : `Choose any ${bundle?.course_count} courses`}</p>
+          <p className="text-[13px] font-semibold text-muted">{course ? "Course" : mini ? `Mini course · ${mini.lessonCount} lessons` : `Choose any ${bundle?.course_count} courses`}</p>
           <div className="mt-1 flex flex-wrap items-baseline justify-between gap-3">
             <h2 className="text-[21px] font-semibold">{title}</h2>
             <p className="text-[21px] font-semibold">{formatUsd(price)}</p>
@@ -73,6 +76,13 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
         </div>
       ) : course ? (
         <CheckoutForm kind="course" slug={course.slug} />
+      ) : mini ? (
+        <CheckoutForm
+          kind="mini"
+          slug={mini.slug}
+          usdProvider={shopifyConfigured ? await getUsdProvider() : "authnet"}
+          currencies={[{ code: "USD", amountCents: mini.priceCents }]}
+        />
       ) : (
         <CheckoutForm
           kind="bundle"

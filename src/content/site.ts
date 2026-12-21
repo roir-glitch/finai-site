@@ -15,6 +15,7 @@ export const company = {
 export const mainNav = [
   { href: "/", label: "Home" },
   { href: "/courses/", label: "Courses" },
+  { href: "/mini-courses/", label: "Mini courses" },
   { href: "/pricing/", label: "Pricing" },
   { href: "/about/", label: "About" },
   { href: "/contact/", label: "Contact" },
