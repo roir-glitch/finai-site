@@ -32,12 +32,21 @@ type Row = {
   description: string;
   price_cents: number;
   regular_price_cents: number;
-  parent: { slug: string; title: string } | null;
+  parent_course_id: string | null;
   categories: { name: string; tint: string; ink: string } | null;
 };
 
-const SELECT =
-  "id, slug, title, level, description, price_cents, regular_price_cents, sort, parent:courses!courses_parent_course_id_fkey(slug, title), categories(name, tint, ink)";
+// Parents are read separately: a self-referencing embed is ambiguous for the API.
+const SELECT = "id, slug, title, level, description, price_cents, regular_price_cents, sort, parent_course_id, categories(name, tint, ink)";
+
+async function parents(rows: Row[]): Promise<Map<string, { slug: string; title: string }>> {
+  const ids = [...new Set(rows.map((r) => r.parent_course_id).filter((x): x is string => Boolean(x)))];
+  const m = new Map<string, { slug: string; title: string }>();
+  if (!ids.length) return m;
+  const { data } = await createAdminClient().from("courses").select("id, slug, title").in("id", ids);
+  for (const p of data ?? []) m.set(p.id, { slug: p.slug, title: p.title });
+  return m;
+}
 
 async function lessonCounts(ids: string[]): Promise<Map<string, number>> {
   const m = new Map<string, number>();
@@ -47,7 +56,7 @@ async function lessonCounts(ids: string[]): Promise<Map<string, number>> {
   return m;
 }
 
-function toMini(r: Row, count: number): Mini {
+function toMini(r: Row, count: number, parent: { slug: string; title: string } | null): Mini {
   return {
     id: r.id,
     slug: r.slug,
@@ -57,7 +66,7 @@ function toMini(r: Row, count: number): Mini {
     priceCents: r.price_cents,
     regularPriceCents: r.regular_price_cents,
     lessonCount: count,
-    parent: r.parent,
+    parent,
     category: r.categories,
   };
 }
@@ -68,8 +77,8 @@ export async function listMinis(): Promise<Mini[]> {
   const { data, error } = await createAdminClient().from("courses").select(SELECT).eq("kind", "mini").eq("active", true).order("sort");
   if (error || !data) return [];
   const rows = data as unknown as Row[];
-  const counts = await lessonCounts(rows.map((r) => r.id));
-  return rows.map((r) => toMini(r, counts.get(r.id) ?? 0)).filter((m) => m.lessonCount > 0);
+  const [counts, ps] = await Promise.all([lessonCounts(rows.map((r) => r.id)), parents(rows)]);
+  return rows.map((r) => toMini(r, counts.get(r.id) ?? 0, ps.get(r.parent_course_id ?? "") ?? null)).filter((m) => m.lessonCount > 0);
 }
 
 export async function getMini(slug: string): Promise<{ mini: Mini; lessons: MiniLesson[] } | null> {
@@ -86,7 +95,8 @@ export async function getMini(slug: string): Promise<{ mini: Mini; lessons: Mini
     .order("number");
   const lessons = (ls ?? []).map((l) => ({ number: l.number, title: l.title, moduleTitle: l.module_title }));
   if (!lessons.length) return null;
-  return { mini: toMini(r, lessons.length), lessons };
+  const ps = await parents([r]);
+  return { mini: toMini(r, lessons.length, ps.get(r.parent_course_id ?? "") ?? null), lessons };
 }
 
 /** The mini course that introduces a full course, if one is on sale. */
