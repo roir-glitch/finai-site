@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { audit } from "@/lib/audit";
 import { serviceRoleConfigured, shopifyConfigured } from "@/lib/env";
 import { fulfillApprovedPayment, reverseOrder } from "@/lib/fulfillment";
-import { fulfillShopifyOrder, refFromShopifyOrder, verifyShopifyWebhook } from "@/lib/shopify";
+import { fulfillShopifyOrder, refFromShopifyOrder, refundSentMoney, verifyShopifyWebhook } from "@/lib/shopify";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 // Shopify webhook (orders/paid, refunds/create, orders/cancelled). Exempt from the site
@@ -49,6 +49,7 @@ export async function POST(req: NextRequest) {
     let result = "ignored";
     let ref: string | null = null;
     let fulfilled: string | undefined;
+    let moneyReturned: boolean | undefined;
     if (topic === "orders/paid") {
       const o = body as unknown as ShopifyOrder;
       ref = refFromShopifyOrder(o);
@@ -85,15 +86,18 @@ export async function POST(req: NextRequest) {
       const { data: order } = await createAdminClient()
         .from("orders").select("ref, status").eq("provider", "shopify").eq("provider_order_id", shopifyOrderId).maybeSingle();
       ref = order?.ref ?? null;
-      // Only a paid order is reversed (an unpaid, cancelled draft never got access).
+      // Only a paid order is reversed (an unpaid, cancelled draft never got access). "refunded" too: staff
+      // may have marked it by hand first, and the customer is told only now that the money goes back.
       if (!order) result = "unknown_order";
-      else if (order.status !== "approved") result = "not_approved";
+      else if (order.status !== "approved" && order.status !== "refunded") result = "not_approved";
       else {
-        await reverseOrder(order.ref, "refunded", null);
+        // A cancellation alone sends no money: when it does, Shopify sends refunds/create as well.
+        moneyReturned = topic === "refunds/create" && (await refundSentMoney(body, shopifyOrderId));
+        await reverseOrder(order.ref, "refunded", null, { moneyReturned });
         result = "refunded";
       }
     }
-    await audit(null, "shopify.webhook", { type: "order", id: ref ?? undefined }, null, { topic, result, ...(fulfilled ? { shopify_fulfillment: fulfilled } : {}) });
+    await audit(null, "shopify.webhook", { type: "order", id: ref ?? undefined }, null, { topic, result, ...(fulfilled ? { shopify_fulfillment: fulfilled } : {}), ...(moneyReturned === undefined ? {} : { money_returned: moneyReturned }) });
     return NextResponse.json({ ok: true, result });
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);

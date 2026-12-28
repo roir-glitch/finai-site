@@ -96,7 +96,7 @@ Notifications (transactional):
 | Purchase confirmation + invoice | Customer | Approved payment |
 | Access to personal area | Customer | Approved payment |
 | Sign-in link | Customer, affiliate, staff | On request |
-| Refund confirmation | Customer | After refund |
+| Refund confirmation | Customer | When Shopify or Authorize.Net reports that the money went back; never for a status set by hand (Afik, 2026-12-28) |
 | Failed payment + retry link | Customer | After decline |
 | New transaction from your link | Affiliate | Approved payment |
 | Admin alerts | Admin | Refund, chargeback, failed product signal, new affiliate |

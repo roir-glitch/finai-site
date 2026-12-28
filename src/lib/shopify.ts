@@ -153,6 +153,26 @@ export async function fulfillShopifyOrder(shopifyOrderId: string): Promise<"fulf
   return "fulfilled";
 }
 
+/**
+ * Did this refunds/create event send money back (done, or on its way)? Shopify also sends it for a
+ * refund without money, e.g. an order cancelled with "refund later". When the event lists no
+ * refund payment, Shopify is asked; if it cannot be reached the answer is no.
+ */
+export async function refundSentMoney(event: Record<string, unknown>, shopifyOrderId: string): Promise<boolean> {
+  const listed = Array.isArray(event.transactions) ? (event.transactions as { kind?: string; status?: string }[]) : [];
+  if (listed.some((t) => t.kind === "refund" && (t.status === "success" || t.status === "pending"))) return true;
+  try {
+    const d = await shopifyGraphql<{ order: { refunds: { transactions: { nodes: { kind: string; status: string }[] } }[] } | null }>(
+      `query R($id: ID!) { order(id: $id) { refunds { transactions(first: 10) { nodes { kind status } } } } }`,
+      { id: `gid://shopify/Order/${shopifyOrderId}` },
+    );
+    return (d.order?.refunds ?? []).some((r) =>
+      r.transactions.nodes.some((t) => t.kind === "REFUND" && (t.status === "SUCCESS" || t.status === "PENDING")));
+  } catch {
+    return false;
+  }
+}
+
 /** "+63 920 736 3505" → "+639207363505"; anything that is not +<country><number> → null. */
 export function shopifyPhone(raw: string | null | undefined): string | null {
   if (!raw) return null;

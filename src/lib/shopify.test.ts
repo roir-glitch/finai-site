@@ -1,8 +1,11 @@
 import { createHmac } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { refFromShopifyOrder, shopifyPhone, verifyShopifyWebhook } from "./shopify";
+import { refFromShopifyOrder, refundSentMoney, shopifyPhone, verifyShopifyWebhook } from "./shopify";
 
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
 
 describe("verifyShopifyWebhook", () => {
   it("accepts Shopify's base64 HMAC of the raw body and rejects anything else", () => {
@@ -34,5 +37,29 @@ describe("shopifyPhone", () => {
     expect(shopifyPhone("+0414081201")).toBeNull();
     expect(shopifyPhone("14349960679")).toBeNull();
     expect(shopifyPhone(null)).toBeNull();
+  });
+});
+
+describe("refundSentMoney", () => {
+  const shopify = (nodes: { kind: string; status: string }[]) =>
+    vi.stubGlobal("fetch", vi.fn(async (url: string) =>
+      Response.json(url.includes("access_token") ? { access_token: "t", expires_in: 3600 } : { data: { order: { refunds: [{ transactions: { nodes } }] } } })));
+
+  it("trusts a refund payment listed in the event", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("not needed"); }));
+    expect(await refundSentMoney({ transactions: [{ kind: "refund", status: "success" }] }, "1")).toBe(true);
+    expect(await refundSentMoney({ transactions: [{ kind: "refund", status: "pending" }] }, "1")).toBe(true);
+  });
+  it("asks Shopify when the event lists none", async () => {
+    shopify([{ kind: "REFUND", status: "SUCCESS" }]);
+    expect(await refundSentMoney({ transactions: [] }, "1")).toBe(true);
+    shopify([{ kind: "REFUND", status: "FAILURE" }]);
+    expect(await refundSentMoney({ transactions: [{ kind: "refund", status: "failure" }] }, "1")).toBe(false);
+    shopify([]);
+    expect(await refundSentMoney({}, "1")).toBe(false);
+  });
+  it("answers no when Shopify cannot be reached", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("offline"); }));
+    expect(await refundSentMoney({ transactions: [] }, "1")).toBe(false);
   });
 });

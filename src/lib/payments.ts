@@ -56,7 +56,7 @@ export async function applyReversal(t: TransactionDetails): Promise<string> {
   const original = t.refTransId ? await getTransactionDetails(t.refTransId) : t;
   const ref = original.order?.invoiceNumber;
   if (!ref) return "no_ref";
-  await reverseOrder(ref, "refunded", null);
+  await reverseOrder(ref, "refunded", null, { moneyReturned: true });
   return "refunded";
 }
 

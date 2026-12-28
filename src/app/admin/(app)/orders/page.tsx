@@ -111,7 +111,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<S
           );
         })}
       </Table>
-      <p className="mt-3 text-[12px] text-muted">Payments, declines and refunds are picked up automatically; unpaid orders are re-checked with Authorize.Net when this page opens. “Not paid” = the customer opened the payment page but no payment was made. Changing an order to Refunded or Chargeback revokes the customer&apos;s access and is logged; it does not move money in Authorize.Net.</p>
+      <p className="mt-3 text-[12px] text-muted">Payments, declines and refunds are picked up automatically; unpaid orders are re-checked with Authorize.Net when this page opens. “Not paid” = the customer opened the payment page but no payment was made. Changing an order to Refunded or Chargeback here only updates this site: the customer&apos;s access is revoked and the change is logged. It does not send money back, and the customer is not emailed. The refund email goes out only when Shopify or Authorize.Net reports a real refund.</p>
     </>
   );
 }

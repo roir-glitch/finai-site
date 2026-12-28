@@ -128,18 +128,37 @@ export async function fulfillApprovedPayment(p: ApprovedPayment): Promise<Fulfil
   return "fulfilled";
 }
 
-/** Refund / void / chargeback: mark the order and revoke the access it granted. */
-export async function reverseOrder(ref: string, newStatus: "refunded" | "chargeback", actor: { id: string; email: string } | null) {
+/**
+ * Refund / void / chargeback: mark the order and revoke the access it granted.
+ * `moneyReturned` is set only when the processor itself reports that the money went back. Only then is
+ * the customer told about a refund, never for a status set by hand (Afik, 2026-12-28).
+ */
+export async function reverseOrder(
+  ref: string,
+  newStatus: "refunded" | "chargeback",
+  actor: { id: string; email: string } | null,
+  { moneyReturned = false }: { moneyReturned?: boolean } = {},
+) {
   const db = createAdminClient();
   const { data: order } = await db.from("orders").select("*").eq("ref", ref).maybeSingle();
-  if (!order || order.status === newStatus) return;
-  await db.from("orders").update({ status: newStatus, updated_at: new Date().toISOString() }).eq("id", order.id);
-  await db.from("entitlements").update({ revoked_at: new Date().toISOString() }).eq("order_id", order.id).is("revoked_at", null);
-  if (newStatus === "refunded") {
-    await sendEmail(order.customer_email, "refund_confirmation", `Refund for order ${ref}`,
-      `Your refund of ${paidLabel(order)} for order ${ref} has been processed.`);
+  if (!order) return;
+  if (order.status !== newStatus) {
+    await db.from("orders").update({ status: newStatus, updated_at: new Date().toISOString() }).eq("id", order.id);
+    await db.from("entitlements").update({ revoked_at: new Date().toISOString() }).eq("order_id", order.id).is("revoked_at", null);
+    await sendEmail(process.env.ADMIN_ALERT_EMAIL || "support@finaisolutions.co", "admin_alert", `Order ${ref} ${newStatus}`,
+      `Order ${ref} (${paidLabel(order)}, ${order.customer_email}) was marked ${newStatus}. Access revoked.`);
+    await audit(actor, `order.${newStatus}`, { type: "order", id: order.id }, { status: order.status }, { status: newStatus });
   }
-  await sendEmail(process.env.ADMIN_ALERT_EMAIL || "support@finaisolutions.co", "admin_alert", `Order ${ref} ${newStatus}`,
-    `Order ${ref} (${paidLabel(order)}, ${order.customer_email}) was marked ${newStatus}. Access revoked.`);
-  await audit(actor, `order.${newStatus}`, { type: "order", id: order.id }, { status: order.status }, { status: newStatus });
+  // Outside the block above: staff may have marked the order by hand before the money went back.
+  if (newStatus === "refunded" && moneyReturned) await confirmRefundToCustomer(order);
+}
+
+/** Once per order, however many refund events arrive. A send that failed is tried again. */
+async function confirmRefundToCustomer(order: Parameters<typeof paidLabel>[0] & { ref: string; customer_email: string }) {
+  const subject = `Refund for order ${order.ref}`;
+  const { data: sent } = await createAdminClient().from("email_log").select("id")
+    .eq("template", "refund_confirmation").eq("subject", subject).not("status", "like", "failed%").limit(1);
+  if (sent?.length) return;
+  await sendEmail(order.customer_email, "refund_confirmation", subject,
+    `Your refund of ${paidLabel(order)} for order ${order.ref} has been processed.`);
 }
