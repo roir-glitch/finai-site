@@ -1,24 +1,25 @@
 "use server";
 import { headers } from "next/headers";
 import { getHostedPaymentToken, hostedFormUrl } from "./authnet";
-import { appUrl, authnetConfigured, serviceRoleConfigured, shopifyConfigured } from "./env";
+import { appUrl, authnetConfigured, serviceRoleConfigured, shopifyConfigured, wixConfigured } from "./env";
 import { PricingError, priceBundle, priceCourse, priceMini, type PricedItem } from "./pricing";
-import { getUsdProvider, isAuthnetBlocked } from "./settings";
+import { effectiveProvider, getUsdProvider, type Provider } from "./settings";
 import { bundlePriceIn, usdRates } from "./fx";
 import { declineBlock } from "./decline-block";
 import { ShopifyEmailError, createDraftCheckout, extraCurrencies } from "./shopify";
 import { createAdminClient } from "./supabase/admin";
+import { createWixCheckout } from "./wix";
 
 export type StartResult =
   | { ok: true; formUrl: string; token: string }
-  | { ok: true; redirectUrl: string } // Shopify checkout (currencies other than USD)
+  | { ok: true; redirectUrl: string } // Shopify or Wix checkout page
   | { ok: false; error: string };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 /** Creates a pending order and an Accept Hosted token. Prices are computed here, never taken from the browser. */
 export async function startCheckout(form: FormData): Promise<StartResult> {
-  if (!serviceRoleConfigured || !authnetConfigured) return { ok: false, error: "Payments are not connected yet." };
+  if (!serviceRoleConfigured) return { ok: false, error: "Payments are not connected yet." };
   const email = String(form.get("email") ?? "").trim().toLowerCase();
   if (!EMAIL.test(email) || email.length > 254) return { ok: false, error: "Please enter a valid email address." };
   const phone = String(form.get("phone") ?? "").trim();
@@ -37,8 +38,8 @@ export async function startCheckout(form: FormData): Promise<StartResult> {
   const db = createAdminClient();
   let item: PricedItem;
   let link: { id: string; affiliate_id: string | null; amount_cents: number } | null = null;
-  // Any currency other than USD = Shopify checkout. USD = Authorize.Net, unless the link or the
-  // site switch (Back office › Shopify) says Shopify. A link fixes its own currency and provider.
+  // Any currency other than USD = Shopify checkout. USD = the processor of the link, else the
+  // site switch (Back office › Processors). A link fixes its own currency and provider.
   let currency = String(form.get("currency") ?? "USD").toUpperCase();
   let linkProvider: string | null = null;
   try {
@@ -87,8 +88,13 @@ export async function startCheckout(form: FormData): Promise<StartResult> {
     throw e;
   }
 
-  const viaShopify = currency !== "USD" || (await isAuthnetBlocked()) || (link ? linkProvider === "shopify" : (await getUsdProvider()) === "shopify");
-  if (viaShopify && !shopifyConfigured) return { ok: false, error: "This payment option is not available yet." };
+  // Wix charges in US dollars only (Wix converts for the customer), so other currencies stay on Shopify.
+  const via: Provider = currency !== "USD" ? "shopify" : link ? await effectiveProvider(linkProvider) : await getUsdProvider();
+  const viaShopify = via === "shopify";
+  const viaWix = via === "wix";
+  if ((viaShopify && !shopifyConfigured) || (viaWix && !wixConfigured) || (via === "authnet" && !authnetConfigured)) {
+    return { ok: false, error: "This payment option is not available yet." };
+  }
   if (!/^[A-Z]{3}$/.test(currency)) return { ok: false, error: "Unknown currency." };
 
   const h = await headers();
@@ -107,6 +113,7 @@ export async function startCheckout(form: FormData): Promise<StartResult> {
       // amount_cents stays USD: for Shopify it is filled with Shopify's USD amount once paid.
       amount_cents: viaShopify ? 0 : item.amountCents,
       ...(viaShopify ? { provider: "shopify", currency, currency_amount_cents: item.amountCents } : {}),
+      ...(viaWix ? { provider: "wix" } : {}),
       customer_ip: ip,
       terms_accepted_at: new Date().toISOString(),
       marketing_consent: marketing,
@@ -115,17 +122,29 @@ export async function startCheckout(form: FormData): Promise<StartResult> {
     .single();
   if (error || !order) return { ok: false, error: "Could not start the payment. Please try again." };
 
-  if (viaShopify) {
+  const base = appUrl();
+  if (viaShopify || viaWix) {
     try {
-      // Course names go into the Shopify line item, so Shopify's own receipt and order list show them.
+      // Course names go into the Shopify / Wix line item, so their own receipt and order list show them.
       const { data: chosen } = await db.from("courses").select("id, title").in("id", item.courseIds);
       const names = item.courseIds.map((id) => chosen?.find((c) => c.id === id)?.title).filter(Boolean);
       const title = names.length ? `${item.description.replace(/ \(\d+ courses\)$/, "")}: ${names.join(", ")}` : item.description;
+      if (viaWix) {
+        const w = await createWixCheckout({
+          ref: order.ref, title, amountCents: item.amountCents, email, phone,
+          paidUrl: `${base}/checkout/paid/${order.ref}/`,
+          cancelUrl: `${base}/checkout/cancelled/${order.ref}/`,
+        });
+        // The cart ID is how the paid Wix order is found again (migration 0013).
+        const { error: saveErr } = await db.from("orders").update({ provider_checkout_id: w.cartId }).eq("ref", order.ref);
+        if (saveErr) throw new Error(`could not save the Wix cart ID (run migration 0013_wix.sql): ${saveErr.message}`);
+        return { ok: true, redirectUrl: w.url };
+      }
       const redirectUrl = await createDraftCheckout({ ref: order.ref, title, amountCents: item.amountCents, currency, email, phone });
       return { ok: true, redirectUrl };
     } catch (e) {
       const why = e instanceof Error ? e.message : String(e);
-      await db.from("orders").update({ status: "declined", decline_reason: `Could not open the Shopify checkout: ${why}`.slice(0, 300) }).eq("ref", order.ref);
+      await db.from("orders").update({ status: "declined", decline_reason: `Could not open the ${viaWix ? "Wix" : "Shopify"} checkout: ${why}`.slice(0, 300) }).eq("ref", order.ref);
       if (e instanceof ShopifyEmailError) {
         return { ok: false, error: "The payment page did not accept this email address. Please check it, or use another email address." };
       }
@@ -133,7 +152,6 @@ export async function startCheckout(form: FormData): Promise<StartResult> {
     }
   }
 
-  const base = appUrl();
   try {
     const token = await getHostedPaymentToken({
       ref: order.ref,

@@ -16,6 +16,9 @@ export const shopifyConfigured = Boolean(
   process.env.SHOPIFY_STORE_DOMAIN && process.env.SHOPIFY_CLIENT_ID && process.env.SHOPIFY_CLIENT_SECRET,
 );
 
+/** Wix flow. Off until both are set in Vercel (API key from the Wix account, ID of the Wix site). */
+export const wixConfigured = Boolean(process.env.WIX_API_KEY && process.env.WIX_SITE_ID);
+
 export function appUrl(): string {
   const raw = process.env.APP_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000");
   return raw.replace(/\/+$/, "");

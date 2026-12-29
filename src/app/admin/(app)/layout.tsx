@@ -15,7 +15,7 @@ const nav = [
   ["/admin/content/", "Content"],
   ["/admin/media/", "Narration"],
   ["/admin/bundles/", "Bundles"],
-  ["/admin/shopify/", "Shopify"],
+  ["/admin/shopify/", "Processors"],
   ["/admin/marketing/", "Marketing"],
   ["/admin/staff/", "Staff"],
   ["/admin/logs/", "Logs"],

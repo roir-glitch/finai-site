@@ -5,9 +5,10 @@ import { requireStaff } from "./auth";
 import { grantCourses, reverseOrder } from "./fulfillment";
 import { createAdminClient } from "./supabase/admin";
 import { reconcileOrder, reconcilePendingOrders } from "./payments";
-import { appUrl, shopifyConfigured } from "./env";
+import { appUrl, shopifyConfigured, wixConfigured } from "./env";
 import { extraCurrencies, fulfillShopifyOrder, registerWebhooks } from "./shopify";
-import { setUsdProvider, isAuthnetBlocked } from "./settings";
+import { asProvider, effectiveProvider, setUsdProvider, isAuthnetBlocked } from "./settings";
+import { syncWixOrders } from "./wix-sync";
 import { releaseBlock } from "./decline-block";
 import { sendEmail } from "./email";
 import { confirmUrl } from "./email-link";
@@ -136,8 +137,9 @@ export async function updateAffiliate(_: AdminState, f: FormData): Promise<Admin
     status: f.get("active") === "on" ? "active" : "suspended",
     allowed_bundle_ids: f.getAll("bundles").map(String),
     allowed_course_ids: f.getAll("courses").map(String),
-    provider: str(f, "provider") === "shopify" || (await isAuthnetBlocked()) ? "shopify" : "authnet",
+    provider: await effectiveProvider(str(f, "provider")),
   };
+  if (after.provider === "wix" && !wixConfigured) return { error: "Wix is not connected yet. Check Back office › Processors." };
   await db.from("affiliates").update(after).eq("id", id);
   await db.from("profiles").update({ status: after.status }).eq("id", before.user_id);
   if (after.status === "suspended") await db.from("payment_links").update({ status: "disabled" }).eq("affiliate_id", id);
@@ -198,8 +200,8 @@ export async function markOrder(f: FormData) {
 /** "Check all pending" button: one Authorize.Net listing for every pending order of the last 3 days. */
 export async function checkAllPending(): Promise<void> {
   const me = await requireStaff();
-  const result = await reconcilePendingOrders();
-  await audit(me, "order.check_all_pending", { type: "orders" }, null, result);
+  const [result, wix] = await Promise.all([reconcilePendingOrders(), syncWixOrders({ force: true })]);
+  await audit(me, "order.check_all_pending", { type: "orders" }, null, { ...result, wix });
   revalidatePath("/admin/orders/");
 }
 
@@ -280,12 +282,13 @@ export async function createStaffLink(_: AdminState, f: FormData): Promise<Admin
   const amount = cents(str(f, "amount"));
   const days = Number(str(f, "days"));
   const currency = (str(f, "currency") || "USD").toUpperCase();
-  // Other currencies always go through Shopify; USD through the provider chosen here.
-  const provider = currency !== "USD" || str(f, "provider") === "shopify" || (await isAuthnetBlocked()) ? "shopify" : "authnet";
+  // Other currencies always go through Shopify (Wix charges in USD only); USD through the provider chosen here.
+  const provider = currency !== "USD" ? "shopify" : await effectiveProvider(str(f, "provider"));
   if (!(amount > 0)) return { error: "Enter an amount, for example 180." };
-  if (provider === "shopify" && !shopifyConfigured) return { error: "Shopify is not connected yet. Check Back office › Shopify." };
+  if (provider === "shopify" && !shopifyConfigured) return { error: "Shopify is not connected yet. Check Back office › Processors." };
+  if (provider === "wix" && !wixConfigured) return { error: "Wix is not connected yet. Check Back office › Processors." };
   if (currency !== "USD" && !(shopifyConfigured && (await extraCurrencies()).includes(currency))) {
-    return { error: `${currency} is not enabled. Check Back office › Shopify.` };
+    return { error: `${currency} is not enabled. Check Back office › Processors.` };
   }
   const db = createAdminClient();
   const { data: b } = await db.from("bundles").select("id, name, code, course_count, active").eq("id", bundleId).maybeSingle();
@@ -302,11 +305,11 @@ export async function createStaffLink(_: AdminState, f: FormData): Promise<Admin
     bundle_id: b.id, amount_cents: amount, created_by: me.id, expires_at,
     ...(picked.length ? { course_ids: picked } : {}),
     ...(currency !== "USD" ? { currency } : {}),
-    ...(provider === "shopify" ? { provider } : {}),
+    ...(provider !== "authnet" ? { provider } : {}),
   };
   const { data: link, error } = await db.from("payment_links").insert(row).select("id, token").single();
   if (error || !link) {
-    return { error: "Could not create the link. If a Supabase migration (0006, 0008 or 0009) has not been run yet, run it first." };
+    return { error: "Could not create the link. If a Supabase migration (0006, 0008, 0009 or 0013) has not been run yet, run it first." };
   }
   await audit(me, "payment_link.create", { type: "payment_link", id: link.id }, null, { bundle: b.name, amount_cents: amount, currency, provider, expires_at, course_ids: picked });
   revalidatePath("/admin/links/");
@@ -353,16 +356,29 @@ export async function fulfillShopifyOrders(): Promise<AdminState> {
   return { ok: true, message: `Marked fulfilled: ${fulfilled}. Already fulfilled: ${already}.` };
 }
 
-/** Back office › Shopify: which processor takes USD payments on the site. */
+/** Back office › Processors: which processor takes USD payments on the site. */
 export async function saveUsdProvider(_: AdminState, f: FormData): Promise<AdminState> {
   const me = await requireStaff({ admin: true });
-  const p = str(f, "usd_provider") === "shopify" ? "shopify" : "authnet";
-  if (p === "authnet" && (await isAuthnetBlocked())) return { error: "Authorize.Net is blocked (the merchant account was closed on 2026-12-16). Everything goes through Shopify." };
+  const p = asProvider(str(f, "usd_provider"));
+  if (p === "authnet" && (await isAuthnetBlocked())) return { error: "Authorize.Net is blocked (the merchant account was closed on 2026-12-16). Choose Shopify or Wix." };
   if (p === "shopify" && !shopifyConfigured) return { error: "Connect Shopify first." };
+  if (p === "wix" && !wixConfigured) return { error: "Connect Wix first: add WIX_API_KEY and WIX_SITE_ID in Vercel." };
   if (!(await setUsdProvider(p))) return { error: "Could not save. If migration 0009_payment_provider.sql has not been run yet, run it first." };
   await audit(me, "settings.usd_provider", { type: "settings" }, null, { usd_provider: p });
   revalidatePath("/admin/shopify/");
-  return { ok: true, message: p === "shopify" ? "USD payments on the site now go through Shopify." : "USD payments on the site now go through Authorize.Net." };
+  const name = { authnet: "Authorize.Net", shopify: "Shopify", wix: "Wix" }[p];
+  return { ok: true, message: `USD payments on the site now go through ${name}.` };
+}
+
+/** Back office › Processors: ask Wix now about unpaid, refunded and charged-back Wix orders. */
+export async function checkWixPayments(): Promise<AdminState> {
+  const me = await requireStaff({ admin: true });
+  if (!wixConfigured) return { error: "Wix is not connected." };
+  const r = await syncWixOrders({ force: true });
+  await audit(me, "wix.check", { type: "wix" }, null, r);
+  revalidatePath("/admin/orders/");
+  if (r.error) return { error: `Could not reach Wix: ${r.error}` };
+  return { ok: true, message: `Paid and fulfilled: ${r.approved}. Refunded: ${r.refunded}. Chargebacks: ${r.chargebacks}.` };
 }
 
 /** Back office › Blocked: an admin lets an email pay again before its 24 hours are up. */

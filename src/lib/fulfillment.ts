@@ -20,11 +20,13 @@ export interface ApprovedPayment {
   name?: string | null;
   /** Shopify payments (other currencies): what the customer paid, and Shopify's USD (shop currency) amount. */
   shopify?: { currency: string; currencyAmountCents: number; usdAmountCents: number };
+  /** Wix payments: the Wix order, and what Wix reports (the Wix site's currency, USD). */
+  wix?: { orderId: string; currency: string; amountCents: number };
 }
 
 /** What the customer actually paid, for emails: "$250" or "€230". */
 export function paidLabel(order: { provider?: string | null; currency?: string | null; currency_amount_cents?: number | null; amount_cents: number }): string {
-  return order.provider === "shopify" && order.currency_amount_cents
+  return (order.provider === "shopify" || order.provider === "wix") && order.currency_amount_cents
     ? formatMoney(order.currency_amount_cents, order.currency ?? "USD")
     : formatUsd(order.amount_cents);
 }
@@ -63,15 +65,22 @@ export async function fulfillApprovedPayment(p: ApprovedPayment): Promise<Fulfil
   // "declined" too: the customer may retry on the payment page after a decline and then pay.
   if (order.status !== "pending" && order.status !== "declined") return "already_done";
   const isShopify = order.provider === "shopify";
+  const isWix = order.provider === "wix";
+  // Wix: the cart was created by our server with the exact USD price and the customer cannot change it.
+  // Wix reports the total in the site currency (USD); in any other currency only the payment is checked.
   const amountOk = isShopify
     ? Boolean(p.shopify) && p.shopify!.currency === order.currency && p.shopify!.currencyAmountCents === order.currency_amount_cents
-    : order.amount_cents === p.amountCents;
+    : isWix
+      ? Boolean(p.wix) && (p.wix!.currency !== "USD" || p.wix!.amountCents === order.amount_cents)
+      : order.amount_cents === p.amountCents;
   if (!amountOk) {
     await audit(null, "payment.amount_mismatch", { type: "order", id: order.id }, { expected: order.amount_cents }, { got: p.amountCents, transId: p.transId });
     await sendEmail(process.env.ADMIN_ALERT_EMAIL || "support@finaisolutions.co", "admin_alert", `Amount mismatch on order ${p.ref}`,
       isShopify
         ? `Expected ${formatMoney(order.currency_amount_cents ?? 0, order.currency)}, Shopify reported ${formatMoney(p.shopify?.currencyAmountCents ?? 0, p.shopify?.currency ?? order.currency)} (Shopify order ${p.transId}). Not fulfilled.`
-        : `Expected ${formatUsd(order.amount_cents)}, Authorize.Net reported ${formatUsd(p.amountCents)} (transaction ${p.transId}). Not fulfilled.`);
+        : isWix
+          ? `Expected ${formatUsd(order.amount_cents)}, Wix reported ${formatMoney(p.wix?.amountCents ?? 0, p.wix?.currency ?? "USD")} (Wix order ${p.transId}). Not fulfilled.`
+          : `Expected ${formatUsd(order.amount_cents)}, Authorize.Net reported ${formatUsd(p.amountCents)} (transaction ${p.transId}). Not fulfilled.`);
     return "amount_mismatch";
   }
 
@@ -83,7 +92,9 @@ export async function fulfillApprovedPayment(p: ApprovedPayment): Promise<Fulfil
       customer_id: customerId,
       ...(isShopify
         ? { provider_order_id: p.transId, amount_cents: p.shopify!.usdAmountCents }
-        : { authnet_transaction_id: p.transId }),
+        : isWix
+          ? { provider_order_id: p.transId, ...(p.wix!.currency !== "USD" ? { currency: p.wix!.currency, currency_amount_cents: p.wix!.amountCents } : {}) }
+          : { authnet_transaction_id: p.transId }),
       card_last4: p.cardLast4,
       card_brand: p.cardBrand,
       customer_phone: order.customer_phone ?? p.phone,
@@ -112,7 +123,7 @@ export async function fulfillApprovedPayment(p: ApprovedPayment): Promise<Fulfil
     ? `\n\nWant to go deeper? ${(parents ?? []).map((p) => `The full course "${p.title}" (50 lessons): ${appUrl()}/product/${p.slug}/`).join("\n")}\nIt is part of every bundle: ${appUrl()}/pricing/`
     : "";
   await sendEmail(order.customer_email, "purchase_confirmation", `Your FINAI order ${p.ref} – invoice #${invoice?.number ?? ""}`,
-    `Thank you for your purchase.\n\nOrder: ${p.ref}\nInvoice: #${invoice?.number ?? ""} (download: ${appUrl()}/invoices/${invoice?.number ?? ""})\nAmount: ${paidLabel(order)}\n${isShopify ? "Paid by card at checkout" : `Card: •••• ${p.cardLast4 ?? ""}`}\n\nCourses:\n${list}`);
+    `Thank you for your purchase.\n\nOrder: ${p.ref}\nInvoice: #${invoice?.number ?? ""} (download: ${appUrl()}/invoices/${invoice?.number ?? ""})\nAmount: ${paidLabel(order)}\n${isShopify || isWix ? "Paid by card at checkout" : `Card: •••• ${p.cardLast4 ?? ""}`}\n\nCourses:\n${list}`);
   await sendEmail(order.customer_email, "access_ready", "Your courses are ready",
     `Your courses are ready in your personal area:\n${list}\n\nSign in here with this email address: ${appUrl()}/account/login/\nWe will email you a one-time sign-in link – no password needed.${deeper}`);
 

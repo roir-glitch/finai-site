@@ -31,14 +31,14 @@ export async function declineBlock(email: string): Promise<Date | null> {
   const sinceIso = new Date(Date.now() - BLOCK_MS).toISOString();
   // Declines reach the site with a delay: ask Authorize.Net about this email's unpaid attempts first.
   const { data: pending } = await db.from("orders").select("ref")
-    .eq("customer_email", e).eq("status", "pending").neq("provider", "shopify").gte("created_at", sinceIso)
+    .eq("customer_email", e).eq("status", "pending").eq("provider", "authnet").gte("created_at", sinceIso)
     .order("created_at", { ascending: false }).limit(3);
   for (const p of pending ?? []) {
     try { await reconcileOrder(p.ref); } catch { /* a failed check never blocks a payment */ }
   }
   const [{ data: declined }, rel] = await Promise.all([
     // Card declines only: a Shopify "declined" order is our own failure to open its checkout.
-    db.from("orders").select("created_at").eq("customer_email", e).eq("status", "declined").neq("provider", "shopify").gte("created_at", sinceIso)
+    db.from("orders").select("created_at").eq("customer_email", e).eq("status", "declined").eq("provider", "authnet").gte("created_at", sinceIso)
       .order("created_at", { ascending: false }).limit(10),
     releases(),
   ]);
@@ -52,7 +52,7 @@ export async function listBlocked(): Promise<BlockedEmail[]> {
   const sinceIso = new Date(Date.now() - BLOCK_MS).toISOString();
   const [{ data }, rel] = await Promise.all([
     createAdminClient().from("orders").select("customer_email, created_at, decline_reason")
-      .eq("status", "declined").neq("provider", "shopify").gte("created_at", sinceIso).order("created_at", { ascending: false }).limit(1000),
+      .eq("status", "declined").eq("provider", "authnet").gte("created_at", sinceIso).order("created_at", { ascending: false }).limit(1000),
     releases(),
   ]);
   const byEmail = new Map<string, { times: string[]; reason: string | null }>();

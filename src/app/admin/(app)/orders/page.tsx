@@ -4,6 +4,7 @@ import { checkAllPending, checkOrderPayment, markOrder } from "@/lib/admin-actio
 import { formatUsd } from "@/lib/format";
 import { paidLabel } from "@/lib/fulfillment";
 import { reconcilePendingOrders } from "@/lib/payments";
+import { syncWixOrders } from "@/lib/wix-sync";
 import { fillMissingCustomerNames } from "@/lib/customer-names";
 import { FILTER_KEYS, PROCESSOR, SOURCE, ordersQuery, type OrderFilters } from "@/lib/orders-query";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -31,6 +32,8 @@ export default async function Orders({ searchParams }: { searchParams: Promise<S
   if (Date.now() - lastAutoCheck > 120_000) {
     lastAutoCheck = Date.now();
     try { await reconcilePendingOrders(); } catch { /* the list still shows; "Check" retries */ }
+    // Wix: paid, refunded and charged-back orders (this block runs at most every 2 minutes; never throws).
+    await syncWixOrders({ force: true });
     try { await fillMissingCustomerNames(); } catch { /* names of older orders fill in on a later visit */ }
   }
   const db = createAdminClient();
@@ -77,7 +80,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<S
               <td className={td}>{(o.bundles as unknown as { name: string } | null)?.name ?? (o.courses as unknown as { title: string } | null)?.title}</td>
               <td className={`${td} whitespace-nowrap`}>
                 {paidLabel(o)}
-                {o.provider === "shopify" && o.status === "approved" && o.currency !== "USD" && <p className="text-[12px] text-muted">= {formatUsd(o.amount_cents)}</p>}
+                {(o.provider === "shopify" || o.provider === "wix") && o.status === "approved" && o.currency !== "USD" && <p className="text-[12px] text-muted">= {formatUsd(o.amount_cents)}</p>}
               </td>
               <td className={td}>
                 <span className={`inline-block rounded-full px-2.5 py-0.5 text-[12px] font-semibold whitespace-nowrap ${st.cls}`}>{st.label}</span>

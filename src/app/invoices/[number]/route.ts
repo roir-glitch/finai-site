@@ -32,8 +32,8 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ number
     customerEmail: o.customer_email,
     customerName: prof?.full_name ?? null,
     items,
-    amountCents: o.provider === "shopify" && o.currency_amount_cents ? o.currency_amount_cents : o.amount_cents,
-    currency: o.provider === "shopify" ? o.currency ?? "USD" : "USD",
+    amountCents: (o.provider === "shopify" || o.provider === "wix") && o.currency_amount_cents ? o.currency_amount_cents : o.amount_cents,
+    currency: (o.provider === "shopify" || o.provider === "wix") && o.currency_amount_cents ? o.currency ?? "USD" : "USD",
     cardLast4: o.card_last4,
     status: o.status,
   });

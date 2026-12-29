@@ -6,7 +6,7 @@ import { Icon } from "@/components/Icon";
 import { getCourse } from "@/content/courses";
 import { PLAN_TO_BUNDLE } from "@/content/plans";
 import { getBundle, pickableCourses } from "@/lib/catalog-db";
-import { authnetConfigured, serviceRoleConfigured, shopifyConfigured } from "@/lib/env";
+import { authnetConfigured, serviceRoleConfigured, shopifyConfigured, wixConfigured } from "@/lib/env";
 import { getUsdProvider } from "@/lib/settings";
 import { getMini } from "@/lib/minis";
 import { formatUsd } from "@/lib/format";
@@ -29,13 +29,15 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
   const course = getCourse("");
   const plan = first(sp.plan);
   const bundleCode = first(sp.bundle) ?? (plan ? PLAN_TO_BUNDLE[plan] ?? undefined : undefined);
-  const ready = serviceRoleConfigured && authnetConfigured;
+  const ready = serviceRoleConfigured && (authnetConfigured || shopifyConfigured || wixConfigured);
   const miniSlug = first(sp.mini);
   const mini = miniSlug ? (await getMini(miniSlug))?.mini ?? null : null;
   const bundle = !mini && bundleCode ? await getBundle(bundleCode) : null;
 
+  const siteProvider = await getUsdProvider();
   // Other currencies (Shopify): hand-set price, else today's ECB conversion of the USD price.
-  const [accepted, fx] = shopifyConfigured && bundle ? await Promise.all([extraCurrencies(), usdRates()]) : [[], null];
+  // When the site takes payments through Wix, only USD is offered here (Wix converts for the customer).
+  const [accepted, fx] = shopifyConfigured && bundle && siteProvider !== "wix" ? await Promise.all([extraCurrencies(), usdRates()]) : [[], null];
   const otherCurrencies = bundle
     ? accepted.flatMap((c) => {
         const amountCents = bundlePriceIn(bundle, c, fx);
@@ -80,7 +82,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
         <CheckoutForm
           kind="mini"
           slug={mini.slug}
-          usdProvider={shopifyConfigured ? await getUsdProvider() : "authnet"}
+          usdProvider={siteProvider}
           currencies={[{ code: "USD", amountCents: mini.priceCents }]}
         />
       ) : (
@@ -89,7 +91,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
           code={bundle!.code}
           pickCount={bundle!.course_count}
           courses={await pickableCourses()}
-          usdProvider={shopifyConfigured ? await getUsdProvider() : "authnet"}
+          usdProvider={siteProvider}
           currencies={[{ code: "USD", amountCents: bundle!.price_cents }, ...otherCurrencies]}
         />
       )}

@@ -4,6 +4,7 @@ import { bestTransactionId, findTransactionIdByInvoice, getTransactionDetails, r
 import { authnetConfigured, serviceRoleConfigured } from "./env";
 import { fulfillApprovedPayment, reverseOrder } from "./fulfillment";
 import { createAdminClient } from "./supabase/admin";
+import { reconcileWixOrder } from "./wix-sync";
 
 // One place that turns an Authorize.Net transaction into an order change. Used by the
 // webhook and by active reconciliation (return page, back office), so a payment is
@@ -67,10 +68,14 @@ const lastCheck = new Map<string, number>();
  * `force` skips the throttle (back office button).
  */
 export async function reconcileOrder(ref: string, { force = false } = {}): Promise<string> {
-  if (!authnetConfigured || !serviceRoleConfigured) return "not_configured";
+  if (!serviceRoleConfigured) return "not_configured";
   const db = createAdminClient();
-  const { data: order } = await db.from("orders").select("id, status, created_at").eq("ref", ref).maybeSingle();
+  const { data: order } = await db.from("orders").select("id, status, created_at, provider").eq("ref", ref).maybeSingle();
   if (!order) return "unknown_order";
+  // Wix orders are checked with Wix; Shopify orders only arrive by webhook.
+  if (order.provider === "wix") return reconcileWixOrder(ref, { force });
+  if (order.provider === "shopify") return order.status;
+  if (!authnetConfigured) return "not_configured";
   if (order.status !== "pending") return order.status;
   if (!force) {
     if (Date.now() - new Date(order.created_at).getTime() > 2 * 24 * 3600 * 1000) return "pending";
@@ -104,9 +109,9 @@ export async function reconcilePendingOrders(): Promise<{ checked: number; appro
   const since = new Date(Date.now() - 3 * 24 * 3600 * 1000).toISOString();
   // Also declined orders that have no reason yet (declined before reasons were recorded); before
   // migration 0007 that column does not exist, so fall back to pending orders only.
-  const withReason = await db.from("orders").select("ref").or("status.eq.pending,and(status.eq.declined,decline_reason.is.null)").neq("provider", "shopify").gte("created_at", since).limit(300);
+  const withReason = await db.from("orders").select("ref").or("status.eq.pending,and(status.eq.declined,decline_reason.is.null)").eq("provider", "authnet").gte("created_at", since).limit(300);
   const { data: pending } = withReason.error
-    ? await db.from("orders").select("ref").eq("status", "pending").neq("provider", "shopify").gte("created_at", since).limit(300)
+    ? await db.from("orders").select("ref").eq("status", "pending").eq("provider", "authnet").gte("created_at", since).limit(300)
     : withReason;
   if (!pending?.length) return out;
   const byRef = await recentTransactionsByInvoice(3);

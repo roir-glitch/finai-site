@@ -22,7 +22,7 @@ interface Props {
   /** Prices the customer can pay in. USD = Authorize.Net; others = Shopify checkout. One entry = no choice shown. */
   currencies?: { code: string; amountCents: number }[];
   /** Who takes USD here (site switch or the link's provider); only changes the note under the button. */
-  usdProvider?: "authnet" | "shopify";
+  usdProvider?: "authnet" | "shopify" | "wix";
 }
 
 /** Collects email + consent (+ bundle picks), then hands off to Authorize.Net's hosted page. */
@@ -171,7 +171,7 @@ export function CheckoutForm({ kind, slug, code, linkToken, pickCount = 0, cours
           </p>
         )}
         <p className="text-center text-[13px] text-muted">
-          Card details are entered on {currency === "USD" && usdProvider === "authnet" ? "Authorize.Net" : "Shopify"}&apos;s secure page. We never see or store your card number.
+          Card details are entered on {currency !== "USD" ? "Shopify" : { authnet: "Authorize.Net", shopify: "Shopify", wix: "Wix" }[usdProvider]}&apos;s secure page. We never see or store your card number.
         </p>
       </form>
 

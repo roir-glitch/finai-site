@@ -1,10 +1,11 @@
 import { ActionForm } from "@/components/admin/ActionForm";
 import { PageTitle, cardCls } from "@/components/admin/ui";
-import { connectShopifyWebhooks, fulfillShopifyOrders, saveUsdProvider } from "@/lib/admin-actions";
+import { checkWixPayments, connectShopifyWebhooks, fulfillShopifyOrders, saveUsdProvider } from "@/lib/admin-actions";
 import { requireStaff } from "@/lib/auth";
-import { appUrl, shopifyConfigured } from "@/lib/env";
+import { appUrl, shopifyConfigured, wixConfigured } from "@/lib/env";
 import { getUsdProvider, isAuthnetBlocked } from "@/lib/settings";
 import { grantedScopes, shopInfo, type ShopInfo } from "@/lib/shopify";
+import { wixConnectionCheck } from "@/lib/wix";
 
 export const dynamic = "force-dynamic";
 
@@ -23,11 +24,19 @@ export default async function ShopifyPage() {
   const canFulfil = !!scopes?.includes("write_merchant_managed_fulfillment_orders");
   const others = info?.enabledPresentmentCurrencies.filter((c) => c !== "USD") ?? [];
   const [usdProvider, blocked] = await Promise.all([getUsdProvider(), isAuthnetBlocked()]);
+  let wixError: string | null = null;
+  if (wixConfigured) {
+    try {
+      await wixConnectionCheck();
+    } catch (e) {
+      wixError = e instanceof Error ? e.message : "Could not reach Wix.";
+    }
+  }
   return (
     <>
       <PageTitle
-        title="Shopify."
-        sub="Payments in currencies other than USD go through Shopify checkout; USD goes through the processor chosen below. Customers never see a Shopify store."
+        title="Processors."
+        sub="USD payments go through the processor chosen below; other currencies go through Shopify checkout. Customers never see a Shopify or Wix store."
       />
       <div className={`${cardCls} flex flex-col gap-2 text-[14px]`}>
         {!shopifyConfigured && <p>Not connected. Add SHOPIFY_STORE_DOMAIN, SHOPIFY_CLIENT_ID and SHOPIFY_CLIENT_SECRET in Vercel, then redeploy.</p>}
@@ -49,9 +58,21 @@ export default async function ShopifyPage() {
         <div className="mt-2 flex flex-col gap-1.5 text-[14px]">
           <label className="flex items-center gap-2"><input type="radio" name="usd_provider" value="authnet" disabled={blocked} defaultChecked={usdProvider === "authnet"} />Authorize.Net (default)</label>
           <label className="flex items-center gap-2"><input type="radio" name="usd_provider" value="shopify" defaultChecked={usdProvider === "shopify"} />Shopify</label>
+          <label className="flex items-center gap-2"><input type="radio" name="usd_provider" value="wix" disabled={!wixConfigured} defaultChecked={usdProvider === "wix"} />Wix{!wixConfigured && " (not connected yet)"}</label>
         </div>
-        {blocked && <p className="mt-2 text-[13px] text-[#8a1f1f]">Authorize.Net is blocked (the merchant account was closed on 2026-12-16). Everything goes through Shopify.</p>}
-        <p className="mt-2 text-[12px] text-muted">Other currencies always go through Shopify. Payment links keep the processor chosen when they were created.</p>
+        {blocked && <p className="mt-2 text-[13px] text-[#8a1f1f]">Authorize.Net is blocked (the merchant account was closed on 2026-12-16). Links and partners set to Authorize.Net use the processor chosen here.</p>}
+        <p className="mt-2 text-[12px] text-muted">Other currencies always go through Shopify. With Wix chosen, the site offers USD only; Wix converts for customers who pay in another currency. Payment links keep the processor chosen when they were created.</p>
+      </ActionForm>
+      <ActionForm action={checkWixPayments} submit="Check Wix payments now" className={`${cardCls} mt-6`}>
+        <p className="text-[14px] font-semibold">Wix</p>
+        {!wixConfigured && (
+          <p className="mt-1 text-[14px]">Not connected. Add WIX_API_KEY (Wix account › API Keys, with eCommerce and Orders permissions) and WIX_SITE_ID in Vercel, then redeploy.</p>
+        )}
+        {wixConfigured && !wixError && <p className="mt-1 text-[14px]">Connected (site {process.env.WIX_SITE_ID}).</p>}
+        {wixError && <p className="mt-1 text-[14px] text-[#8a1f1f]">Connection error: {wixError}</p>}
+        <p className="mt-1 text-[13px] text-muted">
+          Wix does not report payments to the site by itself, so the site asks Wix: when the customer comes back from the Wix payment page, when Orders opens, and with this button. Paid orders are fulfilled; orders refunded or charged back in Wix are updated. Safe to press again.
+        </p>
       </ActionForm>
       <ActionForm action={fulfillShopifyOrders} submit="Mark paid Shopify orders fulfilled" className={`${cardCls} mt-6`}>
         <p className="text-[14px]">

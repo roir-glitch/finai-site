@@ -52,8 +52,10 @@ export async function GET(req: Request) {
 
   for (const o of rows) {
     const shopify = o.provider === "shopify";
+    const external = shopify || o.provider === "wix";
     const currency = (o.currency as string | null) ?? "USD";
-    const paidCents = shopify ? ((o.currency_amount_cents as number | null) ?? 0) : ((o.amount_cents as number | null) ?? 0);
+    // Shopify always, Wix only when the customer paid in another currency: the paid amount is in currency_amount_cents.
+    const paidCents = o.currency_amount_cents && (shopify || currency !== "USD") ? (o.currency_amount_cents as number) : ((o.amount_cents as number | null) ?? 0);
     ws.addRow({
       date: new Date(o.created_at as string).toLocaleString("en-GB", { timeZone: "Asia/Jerusalem" }),
       ref: o.ref,
@@ -71,7 +73,7 @@ export async function GET(req: Request) {
       source: SOURCE[o.source as string] ?? o.source,
       partner: (o.affiliates as { name: string } | null)?.name ?? "",
       card: [o.card_brand, o.card_last4].filter(Boolean).join(" "),
-      txn: (shopify ? o.provider_order_id : o.authnet_transaction_id) ?? "",
+      txn: (external ? o.provider_order_id : o.authnet_transaction_id) ?? "",
     });
   }
 
