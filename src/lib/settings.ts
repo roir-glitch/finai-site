@@ -2,10 +2,13 @@ import "server-only";
 import { serviceRoleConfigured } from "./env";
 import { createAdminClient } from "./supabase/admin";
 
-export type Provider = "authnet" | "shopify" | "wix";
+export type Provider = "authnet" | "shopify" | "wix" | "dodo";
 
-export const PROVIDERS: Provider[] = ["authnet", "shopify", "wix"];
-export const asProvider = (v: unknown): Provider => (v === "shopify" || v === "wix" ? v : "authnet");
+export const PROVIDERS: Provider[] = ["authnet", "shopify", "wix", "dodo"];
+export const asProvider = (v: unknown): Provider => (v === "shopify" || v === "wix" || v === "dodo" ? v : "authnet");
+/** Processors that charge the USD price only (they convert for the customer themselves). */
+export const usdOnly = (p: Provider) => p === "wix" || p === "dodo";
+export const PROVIDER_NAME: Record<Provider, string> = { authnet: "Authorize.Net", shopify: "Shopify", wix: "Wix", dodo: "Dodo Payments" };
 
 /**
  * Authorize.Net closed the merchant account (Afik, 2026-12-16). While site_settings.authnet_blocked

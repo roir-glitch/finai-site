@@ -6,8 +6,8 @@ import { Icon } from "@/components/Icon";
 import { getCourse } from "@/content/courses";
 import { PLAN_TO_BUNDLE } from "@/content/plans";
 import { getBundle, pickableCourses } from "@/lib/catalog-db";
-import { authnetConfigured, serviceRoleConfigured, shopifyConfigured, wixConfigured } from "@/lib/env";
-import { getUsdProvider } from "@/lib/settings";
+import { authnetConfigured, dodoConfigured, serviceRoleConfigured, shopifyConfigured, wixConfigured } from "@/lib/env";
+import { usdOnly, getUsdProvider } from "@/lib/settings";
 import { getMini } from "@/lib/minis";
 import { formatUsd } from "@/lib/format";
 import { bundlePriceIn, usdRates } from "@/lib/fx";
@@ -29,15 +29,15 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
   const course = getCourse("");
   const plan = first(sp.plan);
   const bundleCode = first(sp.bundle) ?? (plan ? PLAN_TO_BUNDLE[plan] ?? undefined : undefined);
-  const ready = serviceRoleConfigured && (authnetConfigured || shopifyConfigured || wixConfigured);
+  const ready = serviceRoleConfigured && (authnetConfigured || shopifyConfigured || wixConfigured || dodoConfigured);
   const miniSlug = first(sp.mini);
   const mini = miniSlug ? (await getMini(miniSlug))?.mini ?? null : null;
   const bundle = !mini && bundleCode ? await getBundle(bundleCode) : null;
 
   const siteProvider = await getUsdProvider();
   // Other currencies (Shopify): hand-set price, else today's ECB conversion of the USD price.
-  // When the site takes payments through Wix, only USD is offered here (Wix converts for the customer).
-  const [accepted, fx] = shopifyConfigured && bundle && siteProvider !== "wix" ? await Promise.all([extraCurrencies(), usdRates()]) : [[], null];
+  // When the site takes payments through Wix or Dodo, only USD is offered here (they convert for the customer).
+  const [accepted, fx] = shopifyConfigured && bundle && !usdOnly(siteProvider) ? await Promise.all([extraCurrencies(), usdRates()]) : [[], null];
   const otherCurrencies = bundle
     ? accepted.flatMap((c) => {
         const amountCents = bundlePriceIn(bundle, c, fx);

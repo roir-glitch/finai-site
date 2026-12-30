@@ -5,6 +5,7 @@ import { authnetConfigured, serviceRoleConfigured } from "./env";
 import { fulfillApprovedPayment, reverseOrder } from "./fulfillment";
 import { createAdminClient } from "./supabase/admin";
 import { reconcileWixOrder } from "./wix-sync";
+import { reconcileDodoOrder } from "./dodo-sync";
 
 // One place that turns an Authorize.Net transaction into an order change. Used by the
 // webhook and by active reconciliation (return page, back office), so a payment is
@@ -72,8 +73,9 @@ export async function reconcileOrder(ref: string, { force = false } = {}): Promi
   const db = createAdminClient();
   const { data: order } = await db.from("orders").select("id, status, created_at, provider").eq("ref", ref).maybeSingle();
   if (!order) return "unknown_order";
-  // Wix orders are checked with Wix; Shopify orders only arrive by webhook.
+  // Wix and Dodo orders are checked with them; Shopify orders only arrive by webhook.
   if (order.provider === "wix") return reconcileWixOrder(ref, { force });
+  if (order.provider === "dodo") return reconcileDodoOrder(ref, { force });
   if (order.provider === "shopify") return order.status;
   if (!authnetConfigured) return "not_configured";
   if (order.status !== "pending") return order.status;

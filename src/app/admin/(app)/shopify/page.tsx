@@ -1,8 +1,9 @@
 import { ActionForm } from "@/components/admin/ActionForm";
 import { PageTitle, cardCls } from "@/components/admin/ui";
-import { checkWixPayments, connectShopifyWebhooks, fulfillShopifyOrders, saveUsdProvider } from "@/lib/admin-actions";
+import { checkWixPayments, connectDodo, connectShopifyWebhooks, fulfillShopifyOrders, saveUsdProvider } from "@/lib/admin-actions";
 import { requireStaff } from "@/lib/auth";
-import { appUrl, shopifyConfigured, wixConfigured } from "@/lib/env";
+import { appUrl, dodoConfigured, shopifyConfigured, wixConfigured } from "@/lib/env";
+import { dodoMode, dodoStatus } from "@/lib/dodo";
 import { getUsdProvider, isAuthnetBlocked } from "@/lib/settings";
 import { grantedScopes, shopInfo, type ShopInfo } from "@/lib/shopify";
 import { wixConnectionCheck } from "@/lib/wix";
@@ -24,6 +25,7 @@ export default async function ShopifyPage() {
   const canFulfil = !!scopes?.includes("write_merchant_managed_fulfillment_orders");
   const others = info?.enabledPresentmentCurrencies.filter((c) => c !== "USD") ?? [];
   const [usdProvider, blocked] = await Promise.all([getUsdProvider(), isAuthnetBlocked()]);
+  const dodo = dodoConfigured ? await dodoStatus().catch(() => null) : null;
   let wixError: string | null = null;
   if (wixConfigured) {
     try {
@@ -59,9 +61,25 @@ export default async function ShopifyPage() {
           <label className="flex items-center gap-2"><input type="radio" name="usd_provider" value="authnet" disabled={blocked} defaultChecked={usdProvider === "authnet"} />Authorize.Net (default)</label>
           <label className="flex items-center gap-2"><input type="radio" name="usd_provider" value="shopify" defaultChecked={usdProvider === "shopify"} />Shopify</label>
           <label className="flex items-center gap-2"><input type="radio" name="usd_provider" value="wix" disabled={!wixConfigured} defaultChecked={usdProvider === "wix"} />Wix{!wixConfigured && " (not connected yet)"}</label>
+          <label className="flex items-center gap-2"><input type="radio" name="usd_provider" value="dodo" disabled={!dodoConfigured} defaultChecked={usdProvider === "dodo"} />Dodo Payments{!dodoConfigured && " (not connected yet)"}</label>
         </div>
         {blocked && <p className="mt-2 text-[13px] text-[#8a1f1f]">Authorize.Net is blocked (the merchant account was closed on 2026-12-16). Links and partners set to Authorize.Net use the processor chosen here.</p>}
-        <p className="mt-2 text-[12px] text-muted">Other currencies always go through Shopify. With Wix chosen, the site offers USD only; Wix converts for customers who pay in another currency. Payment links keep the processor chosen when they were created.</p>
+        <p className="mt-2 text-[12px] text-muted">Other currencies always go through Shopify. With Wix or Dodo chosen, the site offers USD only; they convert for customers who pay in another currency. Payment links keep the processor chosen when they were created.</p>
+      </ActionForm>
+      <ActionForm action={connectDodo} submit="Connect Dodo" className={`${cardCls} mt-6`}>
+        <p className="text-[14px] font-semibold">Dodo Payments</p>
+        {!dodoConfigured && (
+          <p className="mt-1 text-[14px]">Not connected. Create an API key in Dodo (Developer › API Keys), add it in Vercel as DODO_API_KEY, redeploy, then press Connect Dodo.</p>
+        )}
+        {dodoConfigured && (
+          <p className="mt-1 text-[14px]">
+            {dodoMode() === "test" ? "Test mode key." : "Live key."}{" "}
+            Product: {dodo?.productId ? "ready" : "not created yet"}. Webhook: {dodo?.webhookId && dodo?.hasSecret ? "connected" : "not connected yet"}.
+          </p>
+        )}
+        <p className="mt-1 text-[13px] text-muted">
+          Connect Dodo creates, once, the product every sale uses (each checkout sets its own price) and the webhook that reports payments, refunds and disputes to the site. Safe to press again.
+        </p>
       </ActionForm>
       <ActionForm action={checkWixPayments} submit="Check Wix payments now" className={`${cardCls} mt-6`}>
         <p className="text-[14px] font-semibold">Wix</p>

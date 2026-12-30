@@ -20,7 +20,7 @@ export function searchFilter(raw: string): string | null {
   return parts.join(",");
 }
 
-export const PROCESSOR: Record<string, string> = { authnet: "Authorize.Net", shopify: "Shopify", wix: "Wix" };
+export const PROCESSOR: Record<string, string> = { authnet: "Authorize.Net", shopify: "Shopify", wix: "Wix", dodo: "Dodo" };
 export const SOURCE: Record<string, string> = { site: "Site", payment_link: "Payment link", payment_links_system: "Payment-links system" };
 
 export function ordersQuery(db: ReturnType<typeof createAdminClient>, f: OrderFilters) {

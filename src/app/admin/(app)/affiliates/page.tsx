@@ -46,6 +46,7 @@ export default async function Affiliates() {
                     {!blocked && <option value="authnet">Authorize.Net</option>}
                     <option value="shopify">Shopify</option>
                     <option value="wix">Wix</option>
+                    <option value="dodo">Dodo</option>
                   </select>
                 </label>
               </div>

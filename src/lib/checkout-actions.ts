@@ -1,7 +1,8 @@
 "use server";
 import { headers } from "next/headers";
 import { getHostedPaymentToken, hostedFormUrl } from "./authnet";
-import { appUrl, authnetConfigured, serviceRoleConfigured, shopifyConfigured, wixConfigured } from "./env";
+import { appUrl, authnetConfigured, dodoConfigured, serviceRoleConfigured, shopifyConfigured, wixConfigured } from "./env";
+import { createDodoCheckout } from "./dodo";
 import { PricingError, priceBundle, priceCourse, priceMini, type PricedItem } from "./pricing";
 import { effectiveProvider, getUsdProvider, type Provider } from "./settings";
 import { bundlePriceIn, usdRates } from "./fx";
@@ -12,7 +13,7 @@ import { createWixCheckout } from "./wix";
 
 export type StartResult =
   | { ok: true; formUrl: string; token: string }
-  | { ok: true; redirectUrl: string } // Shopify or Wix checkout page
+  | { ok: true; redirectUrl: string } // Shopify, Wix or Dodo checkout page
   | { ok: false; error: string };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -88,11 +89,12 @@ export async function startCheckout(form: FormData): Promise<StartResult> {
     throw e;
   }
 
-  // Wix charges in US dollars only (Wix converts for the customer), so other currencies stay on Shopify.
+  // Wix and Dodo charge in US dollars only (they convert for the customer), so other currencies stay on Shopify.
   const via: Provider = currency !== "USD" ? "shopify" : link ? await effectiveProvider(linkProvider) : await getUsdProvider();
   const viaShopify = via === "shopify";
   const viaWix = via === "wix";
-  if ((viaShopify && !shopifyConfigured) || (viaWix && !wixConfigured) || (via === "authnet" && !authnetConfigured)) {
+  const viaDodo = via === "dodo";
+  if ((viaShopify && !shopifyConfigured) || (viaWix && !wixConfigured) || (viaDodo && !dodoConfigured) || (via === "authnet" && !authnetConfigured)) {
     return { ok: false, error: "This payment option is not available yet." };
   }
   if (!/^[A-Z]{3}$/.test(currency)) return { ok: false, error: "Unknown currency." };
@@ -114,6 +116,7 @@ export async function startCheckout(form: FormData): Promise<StartResult> {
       amount_cents: viaShopify ? 0 : item.amountCents,
       ...(viaShopify ? { provider: "shopify", currency, currency_amount_cents: item.amountCents } : {}),
       ...(viaWix ? { provider: "wix" } : {}),
+      ...(viaDodo ? { provider: "dodo" } : {}),
       customer_ip: ip,
       terms_accepted_at: new Date().toISOString(),
       marketing_consent: marketing,
@@ -123,12 +126,22 @@ export async function startCheckout(form: FormData): Promise<StartResult> {
   if (error || !order) return { ok: false, error: "Could not start the payment. Please try again." };
 
   const base = appUrl();
-  if (viaShopify || viaWix) {
+  if (viaShopify || viaWix || viaDodo) {
     try {
       // Course names go into the Shopify / Wix line item, so their own receipt and order list show them.
       const { data: chosen } = await db.from("courses").select("id, title").in("id", item.courseIds);
       const names = item.courseIds.map((id) => chosen?.find((c) => c.id === id)?.title).filter(Boolean);
       const title = names.length ? `${item.description.replace(/ \(\d+ courses\)$/, "")}: ${names.join(", ")}` : item.description;
+      if (viaDodo) {
+        const d = await createDodoCheckout({
+          ref: order.ref, amountCents: item.amountCents, email, phone,
+          paidUrl: `${base}/checkout/paid/${order.ref}/`,
+          cancelUrl: `${base}/checkout/cancelled/${order.ref}/`,
+        });
+        const { error: saveErr } = await db.from("orders").update({ provider_checkout_id: d.sessionId }).eq("ref", order.ref);
+        if (saveErr) throw new Error(`could not save the Dodo session ID (run migration 0013_wix_dodo.sql): ${saveErr.message}`);
+        return { ok: true, redirectUrl: d.url };
+      }
       if (viaWix) {
         const w = await createWixCheckout({
           ref: order.ref, title, amountCents: item.amountCents, email, phone,
@@ -137,14 +150,14 @@ export async function startCheckout(form: FormData): Promise<StartResult> {
         });
         // The cart ID is how the paid Wix order is found again (migration 0013).
         const { error: saveErr } = await db.from("orders").update({ provider_checkout_id: w.cartId }).eq("ref", order.ref);
-        if (saveErr) throw new Error(`could not save the Wix cart ID (run migration 0013_wix.sql): ${saveErr.message}`);
+        if (saveErr) throw new Error(`could not save the Wix cart ID (run migration 0013_wix_dodo.sql): ${saveErr.message}`);
         return { ok: true, redirectUrl: w.url };
       }
       const redirectUrl = await createDraftCheckout({ ref: order.ref, title, amountCents: item.amountCents, currency, email, phone });
       return { ok: true, redirectUrl };
     } catch (e) {
       const why = e instanceof Error ? e.message : String(e);
-      await db.from("orders").update({ status: "declined", decline_reason: `Could not open the ${viaWix ? "Wix" : "Shopify"} checkout: ${why}`.slice(0, 300) }).eq("ref", order.ref);
+      await db.from("orders").update({ status: "declined", decline_reason: `Could not open the ${viaDodo ? "Dodo" : viaWix ? "Wix" : "Shopify"} checkout: ${why}`.slice(0, 300) }).eq("ref", order.ref);
       if (e instanceof ShopifyEmailError) {
         return { ok: false, error: "The payment page did not accept this email address. Please check it, or use another email address." };
       }

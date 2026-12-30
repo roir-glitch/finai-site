@@ -52,7 +52,7 @@ export async function GET(req: Request) {
 
   for (const o of rows) {
     const shopify = o.provider === "shopify";
-    const external = shopify || o.provider === "wix";
+    const external = o.provider !== "authnet";
     const currency = (o.currency as string | null) ?? "USD";
     // Shopify always, Wix only when the customer paid in another currency: the paid amount is in currency_amount_cents.
     const paidCents = o.currency_amount_cents && (shopify || currency !== "USD") ? (o.currency_amount_cents as number) : ((o.amount_cents as number | null) ?? 0);

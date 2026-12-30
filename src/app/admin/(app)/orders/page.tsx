@@ -80,7 +80,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<S
               <td className={td}>{(o.bundles as unknown as { name: string } | null)?.name ?? (o.courses as unknown as { title: string } | null)?.title}</td>
               <td className={`${td} whitespace-nowrap`}>
                 {paidLabel(o)}
-                {(o.provider === "shopify" || o.provider === "wix") && o.status === "approved" && o.currency !== "USD" && <p className="text-[12px] text-muted">= {formatUsd(o.amount_cents)}</p>}
+                {o.provider !== "authnet" && o.status === "approved" && o.currency !== "USD" && <p className="text-[12px] text-muted">= {formatUsd(o.amount_cents)}</p>}
               </td>
               <td className={td}>
                 <span className={`inline-block rounded-full px-2.5 py-0.5 text-[12px] font-semibold whitespace-nowrap ${st.cls}`}>{st.label}</span>

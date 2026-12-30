@@ -5,9 +5,11 @@ import { requireStaff } from "./auth";
 import { grantCourses, reverseOrder } from "./fulfillment";
 import { createAdminClient } from "./supabase/admin";
 import { reconcileOrder, reconcilePendingOrders } from "./payments";
-import { appUrl, shopifyConfigured, wixConfigured } from "./env";
+import { appUrl, dodoConfigured, shopifyConfigured, wixConfigured } from "./env";
+import { ensureDodoProduct, ensureDodoWebhook } from "./dodo";
+import { syncDodoPending } from "./dodo-sync";
 import { extraCurrencies, fulfillShopifyOrder, registerWebhooks } from "./shopify";
-import { asProvider, effectiveProvider, setUsdProvider, isAuthnetBlocked } from "./settings";
+import { asProvider, effectiveProvider, PROVIDER_NAME, setUsdProvider, isAuthnetBlocked, usdOnly } from "./settings";
 import { syncWixOrders } from "./wix-sync";
 import { releaseBlock } from "./decline-block";
 import { sendEmail } from "./email";
@@ -140,6 +142,7 @@ export async function updateAffiliate(_: AdminState, f: FormData): Promise<Admin
     provider: await effectiveProvider(str(f, "provider")),
   };
   if (after.provider === "wix" && !wixConfigured) return { error: "Wix is not connected yet. Check Back office › Processors." };
+  if (after.provider === "dodo" && !dodoConfigured) return { error: "Dodo is not connected yet. Check Back office › Processors." };
   await db.from("affiliates").update(after).eq("id", id);
   await db.from("profiles").update({ status: after.status }).eq("id", before.user_id);
   if (after.status === "suspended") await db.from("payment_links").update({ status: "disabled" }).eq("affiliate_id", id);
@@ -200,8 +203,8 @@ export async function markOrder(f: FormData) {
 /** "Check all pending" button: one Authorize.Net listing for every pending order of the last 3 days. */
 export async function checkAllPending(): Promise<void> {
   const me = await requireStaff();
-  const [result, wix] = await Promise.all([reconcilePendingOrders(), syncWixOrders({ force: true })]);
-  await audit(me, "order.check_all_pending", { type: "orders" }, null, { ...result, wix });
+  const [result, wix, dodo] = await Promise.all([reconcilePendingOrders(), syncWixOrders({ force: true }), syncDodoPending()]);
+  await audit(me, "order.check_all_pending", { type: "orders" }, null, { ...result, wix, dodo });
   revalidatePath("/admin/orders/");
 }
 
@@ -282,11 +285,12 @@ export async function createStaffLink(_: AdminState, f: FormData): Promise<Admin
   const amount = cents(str(f, "amount"));
   const days = Number(str(f, "days"));
   const currency = (str(f, "currency") || "USD").toUpperCase();
-  // Other currencies always go through Shopify (Wix charges in USD only); USD through the provider chosen here.
+  // Other currencies always go through Shopify (Wix and Dodo charge in USD only); USD through the provider chosen here.
   const provider = currency !== "USD" ? "shopify" : await effectiveProvider(str(f, "provider"));
   if (!(amount > 0)) return { error: "Enter an amount, for example 180." };
   if (provider === "shopify" && !shopifyConfigured) return { error: "Shopify is not connected yet. Check Back office › Processors." };
   if (provider === "wix" && !wixConfigured) return { error: "Wix is not connected yet. Check Back office › Processors." };
+  if (provider === "dodo" && !dodoConfigured) return { error: "Dodo is not connected yet. Check Back office › Processors." };
   if (currency !== "USD" && !(shopifyConfigured && (await extraCurrencies()).includes(currency))) {
     return { error: `${currency} is not enabled. Check Back office › Processors.` };
   }
@@ -360,14 +364,30 @@ export async function fulfillShopifyOrders(): Promise<AdminState> {
 export async function saveUsdProvider(_: AdminState, f: FormData): Promise<AdminState> {
   const me = await requireStaff({ admin: true });
   const p = asProvider(str(f, "usd_provider"));
-  if (p === "authnet" && (await isAuthnetBlocked())) return { error: "Authorize.Net is blocked (the merchant account was closed on 2026-12-16). Choose Shopify or Wix." };
+  if (p === "authnet" && (await isAuthnetBlocked())) return { error: "Authorize.Net is blocked (the merchant account was closed on 2026-12-16). Choose another processor." };
   if (p === "shopify" && !shopifyConfigured) return { error: "Connect Shopify first." };
   if (p === "wix" && !wixConfigured) return { error: "Connect Wix first: add WIX_API_KEY and WIX_SITE_ID in Vercel." };
+  if (p === "dodo" && !dodoConfigured) return { error: "Connect Dodo first: add DODO_API_KEY in Vercel, then press Connect Dodo." };
   if (!(await setUsdProvider(p))) return { error: "Could not save. If migration 0009_payment_provider.sql has not been run yet, run it first." };
   await audit(me, "settings.usd_provider", { type: "settings" }, null, { usd_provider: p });
   revalidatePath("/admin/shopify/");
-  const name = { authnet: "Authorize.Net", shopify: "Shopify", wix: "Wix" }[p];
-  return { ok: true, message: `USD payments on the site now go through ${name}.` };
+  return { ok: true, message: `USD payments on the site now go through ${PROVIDER_NAME[p]}.${usdOnly(p) ? " The checkout page now offers USD only." : ""}` };
+}
+
+/** Back office › Processors: create the Dodo product and webhook endpoint (safe to press again). */
+export async function connectDodo(): Promise<AdminState> {
+  const me = await requireStaff({ admin: true });
+  if (!dodoConfigured) return { error: "Add DODO_API_KEY in Vercel first, then redeploy." };
+  try {
+    const productId = await ensureDodoProduct();
+    const webhookId = await ensureDodoWebhook(`${appUrl()}/api/dodo/webhook/`);
+    await audit(me, "dodo.connect", { type: "dodo" }, null, { productId, webhookId });
+    revalidatePath("/admin/shopify/");
+    return { ok: true, message: "Dodo connected: product and webhook are set up." };
+  } catch (e) {
+    const why = e instanceof Error ? e.message : String(e);
+    return { error: `Could not connect Dodo: ${why}`.slice(0, 400) };
+  }
 }
 
 /** Back office › Processors: ask Wix now about unpaid, refunded and charged-back Wix orders. */

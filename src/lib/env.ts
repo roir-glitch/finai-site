@@ -19,6 +19,9 @@ export const shopifyConfigured = Boolean(
 /** Wix flow. Off until both are set in Vercel (API key from the Wix account, ID of the Wix site). */
 export const wixConfigured = Boolean(process.env.WIX_API_KEY && process.env.WIX_SITE_ID);
 
+/** Dodo flow. Off until DODO_API_KEY is set in Vercel (dodo_live_… for real payments, dodo_test_… for test mode). */
+export const dodoConfigured = Boolean(process.env.DODO_API_KEY);
+
 export function appUrl(): string {
   const raw = process.env.APP_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000");
   return raw.replace(/\/+$/, "");

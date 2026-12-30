@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { CheckoutForm } from "@/components/checkout/CheckoutForm";
 import { Icon } from "@/components/Icon";
 import { pickableCourses } from "@/lib/catalog-db";
-import { authnetConfigured, serviceRoleConfigured, shopifyConfigured, wixConfigured } from "@/lib/env";
+import { authnetConfigured, dodoConfigured, serviceRoleConfigured, shopifyConfigured, wixConfigured } from "@/lib/env";
 import { formatMoney } from "@/lib/format";
 import { effectiveProvider } from "@/lib/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -48,7 +48,7 @@ export default async function PayLinkPage({ params }: { params: Promise<{ token:
       </div>
       {!valid ? (
         <p role="status" className="mt-6 flex gap-3 rounded-[20px] bg-surface-2 p-6 text-[15px]"><Icon name="info" size={22} className="shrink-0" />This payment link has expired. Please ask for a new one.</p>
-      ) : !{ authnet: authnetConfigured, shopify: shopifyConfigured, wix: wixConfigured }[provider] ? (
+      ) : !{ authnet: authnetConfigured, shopify: shopifyConfigured, wix: wixConfigured, dodo: dodoConfigured }[provider] ? (
         <p role="status" className="mt-6 flex gap-3 rounded-[20px] bg-surface-2 p-6 text-[15px]"><Icon name="info" size={22} className="shrink-0" />Payments are not connected yet.</p>
       ) : course ? (
         <CheckoutForm kind="course" slug={course.slug} linkToken={link.token} currencies={[{ code: link.currency ?? "USD", amountCents: link.amount_cents }]} usdProvider={provider} />

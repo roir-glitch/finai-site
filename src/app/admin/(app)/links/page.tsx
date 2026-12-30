@@ -61,6 +61,7 @@ export default async function StaffLinks() {
               {!blocked && <option value="authnet">Authorize.Net (USD only)</option>}
               <option value="shopify">Shopify</option>
               <option value="wix">Wix (USD only)</option>
+              <option value="dodo">Dodo (USD only)</option>
             </select>
           </label>
           <label className="flex items-center gap-2">
