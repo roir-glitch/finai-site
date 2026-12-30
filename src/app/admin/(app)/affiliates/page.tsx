@@ -3,7 +3,8 @@ import { ActionForm } from "@/components/admin/ActionForm";
 import { PageTitle, inputCls, cardCls } from "@/components/admin/ui";
 import { createAffiliate, updateAffiliate } from "@/lib/admin-actions";
 import { formatUsd } from "@/lib/format";
-import { getUsdProvider, isAuthnetBlocked } from "@/lib/settings";
+import { getUsdProvider, isAuthnetBlocked, SHOPIFY_PAUSED } from "@/lib/settings";
+import { wixConfigured } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export default async function Affiliates() {
@@ -44,8 +45,8 @@ export default async function Affiliates() {
                 <label className="flex items-center gap-2 text-[14px]">Processor for new links
                   <select name="provider" defaultValue={a.provider === "authnet" && blocked ? siteProvider : a.provider} className={`${inputCls} w-40`}>
                     {!blocked && <option value="authnet">Authorize.Net</option>}
-                    <option value="shopify">Shopify</option>
-                    <option value="wix">Wix</option>
+                    {!SHOPIFY_PAUSED && <option value="shopify">Shopify</option>}
+                    {wixConfigured && <option value="wix">Wix</option>}
                     <option value="dodo">Dodo</option>
                   </select>
                 </label>

@@ -7,7 +7,8 @@ import { pickableCourses } from "@/lib/catalog-db";
 import { appUrl } from "@/lib/env";
 import { formatMoney, formatUsd } from "@/lib/format";
 import { extraCurrencies } from "@/lib/shopify";
-import { DODO_LINK_CURRENCIES, getUsdProvider, isAuthnetBlocked } from "@/lib/settings";
+import { DODO_LINK_CURRENCIES, getUsdProvider, isAuthnetBlocked, SHOPIFY_PAUSED } from "@/lib/settings";
+import { wixConfigured } from "@/lib/env";
 import { PROCESSOR } from "@/lib/orders-query";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -59,9 +60,10 @@ export default async function StaffLinks() {
             Pay through
             <select name="provider" defaultValue={siteProvider} className={`${inputCls} w-40`}>
               {!blocked && <option value="authnet">Authorize.Net (USD only)</option>}
-              <option value="shopify">Shopify</option>
-              <option value="wix">Wix (USD only)</option>
-              <option value="dodo">Dodo (USD only)</option>
+              {/* Shown again once Shopify is back / Wix is connected (Afik, 2026-12-30). */}
+              {!SHOPIFY_PAUSED && <option value="shopify">Shopify</option>}
+              {wixConfigured && <option value="wix">Wix (USD only)</option>}
+              <option value="dodo">Dodo</option>
             </select>
           </label>
           <label className="flex items-center gap-2">

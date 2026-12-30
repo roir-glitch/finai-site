@@ -9,7 +9,7 @@ import { appUrl, dodoConfigured, shopifyConfigured, wixConfigured } from "./env"
 import { ensureDodoProduct, ensureDodoWebhook } from "./dodo";
 import { syncDodoPending } from "./dodo-sync";
 import { extraCurrencies, fulfillShopifyOrder, registerWebhooks } from "./shopify";
-import { asProvider, DODO_LINK_CURRENCIES, effectiveProvider, getUsdProvider, PROVIDER_NAME, setUsdProvider, isAuthnetBlocked, usdOnly } from "./settings";
+import { asProvider, DODO_LINK_CURRENCIES, effectiveProvider, getUsdProvider, PROVIDER_NAME, setUsdProvider, isAuthnetBlocked, SHOPIFY_PAUSED, usdOnly } from "./settings";
 import { syncWixOrders } from "./wix-sync";
 import { releaseBlock } from "./decline-block";
 import { sendEmail } from "./email";
@@ -141,6 +141,7 @@ export async function updateAffiliate(_: AdminState, f: FormData): Promise<Admin
     allowed_course_ids: f.getAll("courses").map(String),
     provider: await effectiveProvider(str(f, "provider")),
   };
+  if (after.provider === "shopify" && SHOPIFY_PAUSED) return { error: "Shopify is paused while the store is under review." };
   if (after.provider === "wix" && !wixConfigured) return { error: "Wix is not connected yet. Check Back office › Processors." };
   if (after.provider === "dodo" && !dodoConfigured) return { error: "Dodo is not connected yet. Check Back office › Processors." };
   await db.from("affiliates").update(after).eq("id", id);
@@ -290,6 +291,7 @@ export async function createStaffLink(_: AdminState, f: FormData): Promise<Admin
   const siteProvider = await getUsdProvider();
   const provider = currency !== "USD" ? (siteProvider === "dodo" ? "dodo" : "shopify") : await effectiveProvider(str(f, "provider"));
   if (!(amount > 0)) return { error: "Enter an amount, for example 180." };
+  if (provider === "shopify" && SHOPIFY_PAUSED) return { error: "Shopify is paused while the store is under review. Choose Dodo." };
   if (provider === "shopify" && !shopifyConfigured) return { error: "Shopify is not connected yet. Check Back office › Processors." };
   if (provider === "wix" && !wixConfigured) return { error: "Wix is not connected yet. Check Back office › Processors." };
   if (provider === "dodo" && !dodoConfigured) return { error: "Dodo is not connected yet. Check Back office › Processors." };
@@ -368,6 +370,7 @@ export async function saveUsdProvider(_: AdminState, f: FormData): Promise<Admin
   const me = await requireStaff({ admin: true });
   const p = asProvider(str(f, "usd_provider"));
   if (p === "authnet" && (await isAuthnetBlocked())) return { error: "Authorize.Net is blocked (the merchant account was closed on 2026-12-16). Choose another processor." };
+  if (p === "shopify" && SHOPIFY_PAUSED) return { error: "Shopify is paused while the store is under review." };
   if (p === "shopify" && !shopifyConfigured) return { error: "Connect Shopify first." };
   if (p === "wix" && !wixConfigured) return { error: "Connect Wix first: add WIX_API_KEY and WIX_SITE_ID in Vercel." };
   if (p === "dodo" && !dodoConfigured) return { error: "Connect Dodo first: add DODO_API_KEY in Vercel, then press Connect Dodo." };

@@ -4,7 +4,7 @@ import { checkWixPayments, connectDodo, connectShopifyWebhooks, fulfillShopifyOr
 import { requireStaff } from "@/lib/auth";
 import { appUrl, dodoConfigured, shopifyConfigured, wixConfigured } from "@/lib/env";
 import { dodoMode, dodoStatus } from "@/lib/dodo";
-import { getUsdProvider, isAuthnetBlocked } from "@/lib/settings";
+import { getUsdProvider, isAuthnetBlocked, SHOPIFY_PAUSED } from "@/lib/settings";
 import { grantedScopes, shopInfo, type ShopInfo } from "@/lib/shopify";
 import { wixConnectionCheck } from "@/lib/wix";
 
@@ -59,7 +59,7 @@ export default async function ShopifyPage() {
         <p className="text-[14px] font-semibold">USD payments on the site go through</p>
         <div className="mt-2 flex flex-col gap-1.5 text-[14px]">
           <label className="flex items-center gap-2"><input type="radio" name="usd_provider" value="authnet" disabled={blocked} defaultChecked={usdProvider === "authnet"} />Authorize.Net (default)</label>
-          <label className="flex items-center gap-2"><input type="radio" name="usd_provider" value="shopify" defaultChecked={usdProvider === "shopify"} />Shopify</label>
+          <label className="flex items-center gap-2"><input type="radio" name="usd_provider" value="shopify" disabled={SHOPIFY_PAUSED} defaultChecked={usdProvider === "shopify"} />Shopify{SHOPIFY_PAUSED && " (paused: store under review)"}</label>
           <label className="flex items-center gap-2"><input type="radio" name="usd_provider" value="wix" disabled={!wixConfigured} defaultChecked={usdProvider === "wix"} />Wix{!wixConfigured && " (not connected yet)"}</label>
           <label className="flex items-center gap-2"><input type="radio" name="usd_provider" value="dodo" disabled={!dodoConfigured} defaultChecked={usdProvider === "dodo"} />Dodo Payments{!dodoConfigured && " (not connected yet)"}</label>
         </div>
