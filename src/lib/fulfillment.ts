@@ -76,8 +76,8 @@ export async function fulfillApprovedPayment(p: ApprovedPayment): Promise<Fulfil
     : isWix
       ? Boolean(p.wix) && (p.wix!.currency !== "USD" || p.wix!.amountCents === order.amount_cents)
       : isDodo
-        // Dodo: the session's price was set by our server. In USD the total must cover it (tax-inclusive
-        // product, so normally equal); in a converted currency only the payment itself is checked.
+        // Dodo: the session's price was set by our server. In USD the total must cover it (tax is added on top,
+        // so it is usually higher); in a converted currency only the payment itself is checked.
         ? Boolean(p.dodo) && (!order.provider_checkout_id || !p.dodo!.sessionId || order.provider_checkout_id === p.dodo!.sessionId)
           && (p.dodo!.currency !== "USD" || p.dodo!.totalCents >= order.amount_cents)
         : order.amount_cents === p.amountCents;
