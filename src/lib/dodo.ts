@@ -82,8 +82,8 @@ export async function ensureDodoProduct(): Promise<string> {
       purchasing_power_parity: false,
       pay_what_you_want: true,
       suggested_price: 25000,
-      // The customer pays exactly the price shown on our site.
-      tax_inclusive: true,
+      // Tax (VAT / sales tax) is added on top for the customer (Afik, 2026-12-30).
+      tax_inclusive: false,
     },
   });
   if (!p.product_id) throw new DodoError("Dodo product: no product_id in the reply");
