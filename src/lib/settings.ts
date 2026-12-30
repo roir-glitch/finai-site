@@ -8,6 +8,8 @@ export const PROVIDERS: Provider[] = ["authnet", "shopify", "wix", "dodo"];
 export const asProvider = (v: unknown): Provider => (v === "shopify" || v === "wix" || v === "dodo" ? v : "authnet");
 /** Processors that charge the USD price only (they convert for the customer themselves). */
 export const usdOnly = (p: Provider) => p === "wix" || p === "dodo";
+/** Currencies a Dodo payment link can be in (the ones chosen for FINAI, Afik 2026-12-07); Dodo converts from USD. */
+export const DODO_LINK_CURRENCIES = ["AUD", "CAD", "EUR", "GBP"];
 export const PROVIDER_NAME: Record<Provider, string> = { authnet: "Authorize.Net", shopify: "Shopify", wix: "Wix", dodo: "Dodo Payments" };
 
 /**

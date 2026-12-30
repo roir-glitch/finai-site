@@ -5,7 +5,7 @@ import { appUrl, authnetConfigured, dodoConfigured, serviceRoleConfigured, shopi
 import { createDodoCheckout } from "./dodo";
 import { PricingError, priceBundle, priceCourse, priceMini, type PricedItem } from "./pricing";
 import { effectiveProvider, getUsdProvider, type Provider } from "./settings";
-import { bundlePriceIn, usdRates } from "./fx";
+import { bundlePriceIn, toUsdCents, usdRates } from "./fx";
 import { declineBlock } from "./decline-block";
 import { ShopifyEmailError, createDraftCheckout, extraCurrencies } from "./shopify";
 import { createAdminClient } from "./supabase/admin";
@@ -39,8 +39,8 @@ export async function startCheckout(form: FormData): Promise<StartResult> {
   const db = createAdminClient();
   let item: PricedItem;
   let link: { id: string; affiliate_id: string | null; amount_cents: number } | null = null;
-  // Any currency other than USD = Shopify checkout. USD = the processor of the link, else the
-  // site switch (Back office › Processors). A link fixes its own currency and provider.
+  // USD = the processor of the link, else the site switch (Back office › Processors). Another
+  // currency = Shopify, except on a Dodo link (Dodo, Afik 2026-12-30). A link fixes its currency and provider.
   let currency = String(form.get("currency") ?? "USD").toUpperCase();
   let linkProvider: string | null = null;
   try {
@@ -89,8 +89,10 @@ export async function startCheckout(form: FormData): Promise<StartResult> {
     throw e;
   }
 
-  // Wix and Dodo charge in US dollars only (they convert for the customer), so other currencies stay on Shopify.
-  const via: Provider = currency !== "USD" ? "shopify" : link ? await effectiveProvider(linkProvider) : await getUsdProvider();
+  // Wix and Dodo charge in US dollars (they convert for the customer). A Dodo payment link in another
+  // currency is charged its amount converted to USD at today's rate, and Dodo's page opens in that currency.
+  const chosen: Provider = link ? await effectiveProvider(linkProvider) : await getUsdProvider();
+  const via: Provider = currency === "USD" || (link && chosen === "dodo") ? chosen : "shopify";
   const viaShopify = via === "shopify";
   const viaWix = via === "wix";
   const viaDodo = via === "dodo";
@@ -98,6 +100,9 @@ export async function startCheckout(form: FormData): Promise<StartResult> {
     return { ok: false, error: "This payment option is not available yet." };
   }
   if (!/^[A-Z]{3}$/.test(currency)) return { ok: false, error: "Unknown currency." };
+  // Dodo in another currency: what Dodo is asked to charge, in USD (it converts back for the customer).
+  const usdCents = viaDodo && currency !== "USD" ? toUsdCents(item.amountCents, currency, await usdRates()) : item.amountCents;
+  if (!usdCents) return { ok: false, error: "This currency is not available right now. Please try again later." };
 
   const h = await headers();
   const ip = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || null;
@@ -113,10 +118,10 @@ export async function startCheckout(form: FormData): Promise<StartResult> {
       course_id: item.courseId,
       course_ids: item.courseIds,
       // amount_cents stays USD: for Shopify it is filled with Shopify's USD amount once paid.
-      amount_cents: viaShopify ? 0 : item.amountCents,
+      amount_cents: viaShopify ? 0 : usdCents,
       ...(viaShopify ? { provider: "shopify", currency, currency_amount_cents: item.amountCents } : {}),
       ...(viaWix ? { provider: "wix" } : {}),
-      ...(viaDodo ? { provider: "dodo" } : {}),
+      ...(viaDodo ? { provider: "dodo", ...(currency !== "USD" ? { currency, currency_amount_cents: item.amountCents } : {}) } : {}),
       customer_ip: ip,
       terms_accepted_at: new Date().toISOString(),
       marketing_consent: marketing,
@@ -134,7 +139,8 @@ export async function startCheckout(form: FormData): Promise<StartResult> {
       const title = names.length ? `${item.description.replace(/ \(\d+ courses\)$/, "")}: ${names.join(", ")}` : item.description;
       if (viaDodo) {
         const d = await createDodoCheckout({
-          ref: order.ref, amountCents: item.amountCents, email, phone,
+          ref: order.ref, amountCents: usdCents, email, phone,
+          billingCurrency: currency !== "USD" ? currency : null,
           paidUrl: `${base}/checkout/paid/${order.ref}/`,
           cancelUrl: `${base}/checkout/cancelled/${order.ref}/`,
         });

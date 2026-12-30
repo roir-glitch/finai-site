@@ -39,6 +39,16 @@ export function convertUsdCents(usdCents: number, currency: string, fx: UsdRates
   return whole > 0 ? whole * 100 : null;
 }
 
+/** Cents in another currency → USD cents at today's rate (to the cent). Null when no rate is known.
+ * Used when a processor charges USD but the customer pays in their own currency (Dodo). */
+export function toUsdCents(cents: number, currency: string, fx: UsdRates | null): number | null {
+  if (currency === "USD") return cents > 0 ? cents : null;
+  const r = fx?.rates[currency];
+  if (!r || !(cents > 0)) return null;
+  const usd = Math.round(cents / r);
+  return usd > 0 ? usd : null;
+}
+
 /** Price of a bundle in a currency other than USD: the hand-set price, else today's conversion. */
 export function bundlePriceIn(
   bundle: { price_cents: number; prices?: unknown },

@@ -171,7 +171,7 @@ export function CheckoutForm({ kind, slug, code, linkToken, pickCount = 0, cours
           </p>
         )}
         <p className="text-center text-[13px] text-muted">
-          Card details are entered on {currency !== "USD" ? "Shopify" : { authnet: "Authorize.Net", shopify: "Shopify", wix: "Wix", dodo: "Dodo Payments" }[usdProvider]}&apos;s secure page. We never see or store your card number.
+          Card details are entered on {currency !== "USD" && usdProvider !== "dodo" ? "Shopify" : { authnet: "Authorize.Net", shopify: "Shopify", wix: "Wix", dodo: "Dodo Payments" }[usdProvider]}&apos;s secure page. We never see or store your card number.
         </p>
       </form>
 

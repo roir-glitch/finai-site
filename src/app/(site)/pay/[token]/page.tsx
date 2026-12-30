@@ -26,7 +26,8 @@ export default async function PayLinkPage({ params }: { params: Promise<{ token:
   // Courses customer service already chose for this link (empty = the customer picks).
   const fixedIds = (link.course_ids as string[] | null | undefined) ?? [];
   const all = bundle ? await pickableCourses() : [];
-  const provider = link.currency && link.currency !== "USD" ? "shopify" : await effectiveProvider(link.provider);
+  const linkProvider = await effectiveProvider(link.provider);
+  const provider = link.currency && link.currency !== "USD" && linkProvider !== "dodo" ? "shopify" : linkProvider;
   const fixedTitles = fixedIds.map((id) => all.find((c) => c.id === id)?.title).filter(Boolean) as string[];
 
   return (

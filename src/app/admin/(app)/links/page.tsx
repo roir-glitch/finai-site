@@ -7,7 +7,7 @@ import { pickableCourses } from "@/lib/catalog-db";
 import { appUrl } from "@/lib/env";
 import { formatMoney, formatUsd } from "@/lib/format";
 import { extraCurrencies } from "@/lib/shopify";
-import { getUsdProvider, isAuthnetBlocked } from "@/lib/settings";
+import { DODO_LINK_CURRENCIES, getUsdProvider, isAuthnetBlocked } from "@/lib/settings";
 import { PROCESSOR } from "@/lib/orders-query";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -26,7 +26,7 @@ export default async function StaffLinks() {
       .order("created_at", { ascending: false })
       .limit(100),
     pickableCourses(),
-    extraCurrencies(),
+    extraCurrencies().then(async (list) => ((await getUsdProvider()) === "dodo" ? [...new Set([...list, ...DODO_LINK_CURRENCIES])].sort() : list)),
   ]);
   const title = new Map(courses.map((c) => [c.id, c.title]));
   const groups = [...new Set(courses.map((c) => c.categoryName))];
@@ -97,7 +97,7 @@ export default async function StaffLinks() {
                 <td className={td}>{(l.bundles as unknown as { name: string } | null)?.name ?? "—"}</td>
                 <td className={`${td} text-[13px]`}>{((l.course_ids as string[] | null | undefined) ?? []).map((id) => title.get(id) ?? "?").join(", ") || "Customer picks"}</td>
                 <td className={td}>{formatMoney(l.amount_cents, l.currency ?? "USD")}</td>
-                <td className={td}>{l.currency && l.currency !== "USD" ? "Shopify" : PROCESSOR[l.provider === "authnet" && blocked ? siteProvider : (l.provider ?? "authnet")] ?? l.provider}</td>
+                <td className={td}>{l.currency && l.currency !== "USD" && l.provider !== "dodo" ? "Shopify" : PROCESSOR[l.provider === "authnet" && blocked ? siteProvider : (l.provider ?? "authnet")] ?? l.provider}</td>
                 <td className={td}>{expired ? "Expired" : l.expires_at ? new Date(l.expires_at).toLocaleDateString("en-GB", { timeZone: "Asia/Jerusalem" }) : "Never"}</td>
                 <td className={td}>{!expired && <CopyButton text={`${base}/pay/${l.token}/`} label="Copy link" />}</td>
               </tr>

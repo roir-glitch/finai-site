@@ -128,6 +128,8 @@ export async function createDodoCheckout(input: {
   amountCents: number;
   email: string;
   phone?: string | null;
+  /** Open Dodo's page in this currency (Adaptive Pricing converts the USD amount). */
+  billingCurrency?: string | null;
   paidUrl: string;
   cancelUrl: string;
 }): Promise<{ sessionId: string; url: string }> {
@@ -138,6 +140,7 @@ export async function createDodoCheckout(input: {
     // The name is typed by the customer on Dodo's page.
     customer: { email: input.email, ...(phone ? { phone_number: phone } : {}) },
     metadata: { ref: input.ref },
+    ...(input.billingCurrency ? { billing_currency: input.billingCurrency } : {}),
     return_url: input.paidUrl,
     cancel_url: input.cancelUrl,
   });

@@ -9,7 +9,7 @@ import { appUrl, dodoConfigured, shopifyConfigured, wixConfigured } from "./env"
 import { ensureDodoProduct, ensureDodoWebhook } from "./dodo";
 import { syncDodoPending } from "./dodo-sync";
 import { extraCurrencies, fulfillShopifyOrder, registerWebhooks } from "./shopify";
-import { asProvider, effectiveProvider, PROVIDER_NAME, setUsdProvider, isAuthnetBlocked, usdOnly } from "./settings";
+import { asProvider, DODO_LINK_CURRENCIES, effectiveProvider, getUsdProvider, PROVIDER_NAME, setUsdProvider, isAuthnetBlocked, usdOnly } from "./settings";
 import { syncWixOrders } from "./wix-sync";
 import { releaseBlock } from "./decline-block";
 import { sendEmail } from "./email";
@@ -285,13 +285,16 @@ export async function createStaffLink(_: AdminState, f: FormData): Promise<Admin
   const amount = cents(str(f, "amount"));
   const days = Number(str(f, "days"));
   const currency = (str(f, "currency") || "USD").toUpperCase();
-  // Other currencies always go through Shopify (Wix and Dodo charge in USD only); USD through the provider chosen here.
-  const provider = currency !== "USD" ? "shopify" : await effectiveProvider(str(f, "provider"));
+  // USD: the provider chosen here. Another currency: Dodo when the site runs on Dodo (it converts from
+  // USD for the customer, Afik 2026-12-30), else Shopify. Wix charges USD only.
+  const siteProvider = await getUsdProvider();
+  const provider = currency !== "USD" ? (siteProvider === "dodo" ? "dodo" : "shopify") : await effectiveProvider(str(f, "provider"));
   if (!(amount > 0)) return { error: "Enter an amount, for example 180." };
   if (provider === "shopify" && !shopifyConfigured) return { error: "Shopify is not connected yet. Check Back office › Processors." };
   if (provider === "wix" && !wixConfigured) return { error: "Wix is not connected yet. Check Back office › Processors." };
   if (provider === "dodo" && !dodoConfigured) return { error: "Dodo is not connected yet. Check Back office › Processors." };
-  if (currency !== "USD" && !(shopifyConfigured && (await extraCurrencies()).includes(currency))) {
+  const currencyOk = provider === "dodo" ? DODO_LINK_CURRENCIES.includes(currency) : shopifyConfigured && (await extraCurrencies()).includes(currency);
+  if (currency !== "USD" && !currencyOk) {
     return { error: `${currency} is not enabled. Check Back office › Processors.` };
   }
   const db = createAdminClient();
